@@ -1,9 +1,9 @@
 <div align="center">
 
   <img
-    src="./frontend/public/images/ministry-maanaksetu-lockup.png"
+    src="./docs/readme-banner.png"
     alt="Ministry of Consumer Affairs, Food and Public Distribution | MaanakSetu – Trust in Every Measurement"
-    width="540"
+    width="620"
   />
 
   <h1>MaanakSetu &mdash; Trust in Every Measurement</h1>
