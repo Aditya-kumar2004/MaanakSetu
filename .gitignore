@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment variables & private credentials (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Build & framework caches
+dist/
+dist-ssr/
+.output/
+.vinxi/
+.tanstack/
+.nitro/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
