@@ -127,8 +127,65 @@
     top: 88%;
   }
 }
+@keyframes modal-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(14px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes modal-shrink-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+}
+@keyframes badge-spark-ring {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+@keyframes sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.65) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(22deg);
+  }
+}
 .qr-scan-beam {
   animation: qr-scan 2.8s ease-in-out infinite;
+}
+.animate-modal-pop-in {
+  animation: modal-pop-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-modal-shrink-out {
+  animation: modal-shrink-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.animate-badge-spark-ring {
+  animation: badge-spark-ring 1.7s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.animate-sparkle-twinkle {
+  animation: sparkle-twinkle 1.6s ease-in-out infinite;
 }
 .reveal {
   opacity: 1;
@@ -143,7 +200,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .reveal,
-  .qr-scan-beam {
+  .qr-scan-beam,
+  .animate-modal-pop-in,
+  .animate-modal-shrink-out,
+  .animate-badge-spark-ring,
+  .animate-sparkle-twinkle {
     opacity: 1;
     transform: none;
     animation: none;

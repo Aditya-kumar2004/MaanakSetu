@@ -202,15 +202,26 @@ async function sendMailWithFallback({ to, replyTo, subject, text, html, devTag }
   }
 }
 
-async function sendRegistrationOtpEmail({ to, recipientName, otp, expiresMinutes = 10 }) {
+async function sendOtpEmail({
+  to,
+  recipientName,
+  otp,
+  expiresMinutes = 10,
+  subject,
+  title,
+  leadText,
+  leadHtml,
+  greetingFallback = "User",
+  devTag,
+}) {
   const hasLogo = fs.existsSync(LOCKUP_LOGO_PATH);
-  const greetingName = recipientName ? escapeHtml(recipientName) : "Applicant";
-  const subject = `${otp} is your MaanakSetu Email Verification OTP`;
+  const safeGreeting = escapeHtml(recipientName || greetingFallback);
+  const plainGreeting = recipientName || greetingFallback;
 
   const text = [
-    `Namaste ${recipientName || "Applicant"},`,
+    `Namaste ${plainGreeting},`,
     "",
-    `Your One-Time Password (OTP) for MaanakSetu business registration is: ${otp}`,
+    `${leadText} ${otp}`,
     `This OTP is valid for ${expiresMinutes} minutes.`,
     "",
     "Do not share this OTP with anyone.",
@@ -220,14 +231,12 @@ async function sendRegistrationOtpEmail({ to, recipientName, otp, expiresMinutes
   ].join("\n");
 
   const html = buildBrandedEmailHtml({
-    title: "Email Verification OTP",
+    title,
     subtitle: "MaanakSetu – Trust in Every Measurement",
     hasLogo,
     bodyHtml: `
-      <p style="margin: 0 0 12px;">Namaste ${greetingName},</p>
-      <p style="margin: 0 0 16px;">
-        Use the One-Time Password (OTP) below to verify your email address for MaanakSetu business registration:
-      </p>
+      <p style="margin: 0 0 12px;">Namaste ${safeGreeting},</p>
+      <p style="margin: 0 0 16px;">${leadHtml}</p>
       <div style="background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px; padding: 16px; text-align: center; margin: 0 0 16px;">
         <span style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #001c5c;">${escapeHtml(otp)}</span>
       </div>
@@ -235,7 +244,7 @@ async function sendRegistrationOtpEmail({ to, recipientName, otp, expiresMinutes
         This OTP expires in <strong>${expiresMinutes} minutes</strong>. Please do not share it with anyone.
       </p>
       <p style="margin: 14px 0 0; font-size: 12px; color: #64748b;">
-        If you did not request this verification, you may safely ignore this email.
+        If you did not request this, you may safely ignore this email.
       </p>
     `,
   });
@@ -245,7 +254,7 @@ async function sendRegistrationOtpEmail({ to, recipientName, otp, expiresMinutes
     subject,
     text,
     html,
-    devTag: `Email OTP (Code: ${otp})`,
+    devTag: `${devTag} (Code: ${otp})`,
   });
 
   if (result.mode === "dev-fallback") {
@@ -255,6 +264,84 @@ async function sendRegistrationOtpEmail({ to, recipientName, otp, expiresMinutes
     };
   }
   return result;
+}
+
+async function sendRegistrationOtpEmail({ to, recipientName, otp, expiresMinutes = 10 }) {
+  return sendOtpEmail({
+    to,
+    recipientName,
+    otp,
+    expiresMinutes,
+    subject: `${otp} is your MaanakSetu Email Verification OTP`,
+    title: "Email Verification OTP",
+    leadText: "Your One-Time Password (OTP) for MaanakSetu business registration is:",
+    leadHtml:
+      "Use the One-Time Password (OTP) below to verify your email address for MaanakSetu business registration:",
+    greetingFallback: "Applicant",
+    devTag: "Email OTP",
+  });
+}
+
+async function sendPasswordResetOtpEmail({ to, recipientName, otp, expiresMinutes = 10 }) {
+  return sendOtpEmail({
+    to,
+    recipientName,
+    otp,
+    expiresMinutes,
+    subject: `${otp} is your MaanakSetu Password Reset OTP`,
+    title: "Password Reset Verification OTP",
+    leadText: "Your One-Time Password (OTP) to reset your MaanakSetu password is:",
+    leadHtml:
+      "Use the One-Time Password (OTP) below to verify your request and update your MaanakSetu password:",
+    greetingFallback: "User",
+    devTag: "Reset Password OTP",
+  });
+}
+
+async function sendPasswordChangedEmail({ to, recipientName }) {
+  const hasLogo = fs.existsSync(LOCKUP_LOGO_PATH);
+  const safeName = escapeHtml(recipientName || "User");
+  const plainName = recipientName || "User";
+  const subject = "Your MaanakSetu Password Has Been Changed";
+
+  const text = [
+    `Namaste ${plainName},`,
+    "",
+    "Warm greetings from MaanakSetu – Trust in Every Measurement!",
+    "Your MaanakSetu account password was changed successfully.",
+    "You can now sign in with your updated password.",
+    "",
+    "If you did not make this change, please contact support immediately.",
+    "",
+    "Regards,",
+    "MaanakSetu Support Desk",
+  ].join("\n");
+
+  const html = buildBrandedEmailHtml({
+    title: "Password Changed Successfully",
+    subtitle: "Account Security Confirmation",
+    hasLogo,
+    bodyHtml: `
+      <p style="margin: 0 0 12px;">Namaste <strong>${safeName}</strong>,</p>
+      <p style="margin: 0 0 14px;">
+        Warm greetings from <strong>MaanakSetu – Trust in Every Measurement</strong>! Your account password has been updated successfully.
+      </p>
+      <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-left: 4px solid #138a3d; border-radius: 10px; padding: 14px 16px; margin: 0 0 16px; color: #065f46;">
+        <strong>Status:</strong> Password updated securely. You may now sign in with your new credentials.
+      </div>
+      <p style="margin: 0; font-size: 12px; color: #64748b;">
+        If you did not initiate this password reset, please reach out to MaanakSetu support right away.
+      </p>
+    `,
+  });
+
+  return sendMailWithFallback({
+    to,
+    subject,
+    text,
+    html,
+    devTag: "Password Changed Greeting",
+  });
 }
 
 async function sendContactEmails({ fullName, email, mobile, subject, message, reference }) {
@@ -402,6 +489,8 @@ async function warmMailer() {
 
 module.exports = {
   sendRegistrationOtpEmail,
+  sendPasswordResetOtpEmail,
+  sendPasswordChangedEmail,
   sendContactEmails,
   getSmtpConfig,
   warmMailer,

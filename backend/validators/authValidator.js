@@ -20,6 +20,14 @@ function passwordStrength(password) {
   return score;
 }
 
+const strongPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .refine(
+    (p) => passwordStrength(p) >= 3,
+    "Add upper and lower case letters, a number or a symbol",
+  );
+
 const sendEmailOtpSchema = z.object({
   email: z.string().trim().email("Enter a valid email address").max(255),
   fullName: z.string().trim().max(120).optional(),
@@ -33,6 +41,19 @@ const verifyEmailOtpSchema = z.object({
     .regex(/^\d{6}$/, "Enter the 6-digit OTP sent to your email"),
 });
 
+const forgotPasswordSendOtpSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(255),
+});
+
+const forgotPasswordResetSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(255),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit OTP sent to your email"),
+  newPassword: strongPasswordSchema,
+});
+
 const registerSchema = z.object({
   fullName: z.string().trim().min(3, "Full name must be at least 3 characters").max(120),
   email: z.string().trim().email("Enter a valid email address").max(255),
@@ -44,13 +65,7 @@ const registerSchema = z.object({
     .string()
     .trim()
     .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number starting with 6-9"),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .refine(
-      (p) => passwordStrength(p) >= 3,
-      "Add upper and lower case letters, a number or a symbol",
-    ),
+  password: strongPasswordSchema,
   businessName: z.string().trim().min(2, "Enter the business name").max(200),
   businessType: z.enum(BUSINESS_TYPES, { message: "Choose a valid business type" }),
   gst: z
@@ -88,4 +103,6 @@ module.exports = {
   loginSchema,
   sendEmailOtpSchema,
   verifyEmailOtpSchema,
+  forgotPasswordSendOtpSchema,
+  forgotPasswordResetSchema,
 };

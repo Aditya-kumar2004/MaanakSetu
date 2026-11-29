@@ -243,8 +243,7 @@ function LoginPage() {
                 <span>{t.loginPage.remember}</span>
               </label>
               <Link
-                to="/info/$page"
-                params={{ page: "help" }}
+                to="/forgot-password"
                 className="font-semibold text-[#082B70] hover:text-[#F58220] hover:underline"
               >
                 {t.loginPage.forgotPass}

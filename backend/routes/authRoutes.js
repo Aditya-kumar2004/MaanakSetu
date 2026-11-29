@@ -5,6 +5,8 @@ const {
   getMe,
   sendEmailOtp,
   verifyEmailOtp,
+  sendForgotPasswordOtp,
+  resetPasswordWithOtp,
 } = require("../controllers/authController");
 const { requireAuth } = require("../middleware/authMiddleware");
 
@@ -14,6 +16,8 @@ router.post("/send-email-otp", sendEmailOtp);
 router.post("/verify-email-otp", verifyEmailOtp);
 router.post("/register", registerBusiness);
 router.post("/login", loginUser);
+router.post("/forgot-password/send-otp", sendForgotPasswordOtp);
+router.post("/forgot-password/reset", resetPasswordWithOtp);
 router.get("/me", requireAuth, getMe);
 
 module.exports = router;

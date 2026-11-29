@@ -52,6 +52,18 @@ export async function registerBusiness(data) {
   });
 }
 
+export async function sendForgotPasswordOtp({ email }) {
+  return postJson("/api/auth/forgot-password/send-otp", { email });
+}
+
+export async function resetPasswordWithOtp({ email, otp, newPassword }) {
+  return postJson("/api/auth/forgot-password/reset", {
+    email,
+    otp,
+    newPassword,
+  });
+}
+
 export function getStoredAuth() {
   try {
     const token = window.localStorage.getItem(TOKEN_KEY);

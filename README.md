@@ -72,8 +72,9 @@
 - [x] **Email OTP Verification &amp; 3-Step Business Registration**
   - Implemented `POST /api/auth/send-email-otp` and `POST /api/auth/verify-email-otp` backed by `otp_verifications` (6-digit cryptographic OTP, bcrypt hash, 45s resend cooldown, 5-attempt cap, single-use token).
   - Server-side enforcement inside `POST /api/auth/register` transactions inserting both `users` (`email_verified = TRUE`) and `businesses`, then redirecting users straight to `/login`.
-- [x] **Unified Role-Based Login (`/login`)**
+- [x] **Unified Role-Based Login (`/login`) &amp; Forgot Password Reset (`/forgot-password`)**
   - Single login form accepting Email or 10-digit Mobile + Password + Captcha; backend auto-resolves the user's role from PostgreSQL (`users` joined with `roles`), returns a signed JWT, and routes to `/dashboard/$role`.
+  - Built `/forgot-password` flow: users enter registered email, new password, and confirm password (with live 5-rule checklist), receive a 6-digit `RESET_PASSWORD` OTP via email, and upon OTP verification `resetPasswordWithOtp` updates `users.password_hash` &amp; `updated_at` inside a PostgreSQL transaction before showing a sparkling green confirmation greeting modal and emailing a confirmation notice.
 - [x] **PostgreSQL Role Sync Trigger**
   - Added `users.role_name` kept synchronized with `roles(id)` automatically via `sync_user_role_name()` and `trg_users_sync_role_name` ([add_user_role_name.sql](./backend/sql/add_user_role_name.sql)).
 - [x] **Contact Us Workflow &amp; Branded SMTP Mailer (`/contact`)**
@@ -109,7 +110,7 @@ Project/
 │   ├── config/
 │   │   └── db.js                      # PostgreSQL Pool & connectivity check
 │   ├── controllers/
-│   │   ├── authController.js          # Email OTP send/verify, business register, login, getMe
+│   │   ├── authController.js          # OTP send/verify, business register, login, forgot-password reset, getMe
 │   │   └── contactController.js       # Contact persistence & non-blocking branded mail dispatch
 │   ├── middleware/
 │   │   └── authMiddleware.js          # Bearer JWT verification middleware
@@ -139,7 +140,7 @@ Project/
     │   ├── components/                # Layout (Header, UtilityBar, Footer), sections & UI primitives
     │   ├── i18n/                      # SiteProvider, useSite hook, English & Hindi dictionaries
     │   ├── lib/                       # Shared API client (api.js), password rules, utilities
-    │   ├── routes/                    # File-based TanStack routes (/, /login, /register, /contact, /info/$page, /dashboard/$role)
+    │   ├── routes/                    # File-based TanStack routes (/, /login, /register, /forgot-password, /contact, /info/$page, /dashboard/$role)
     │   ├── services/                  # Auth, contact & certificate service wrappers
     │   └── test/                      # Vitest test suite
     ├── package.json
@@ -174,6 +175,8 @@ Base URL: `http://localhost:5000`
 | `POST` | `/api/auth/verify-email-otp` | Public | Verifies the 6-digit OTP and returns a single-use `verificationToken` |
 | `POST` | `/api/auth/register` | Public | Validates OTP token, creates `users` (`email_verified = TRUE`) + `businesses` atomically |
 | `POST` | `/api/auth/login` | Public | Authenticates via email or 10-digit mobile, resolves PostgreSQL role, returns JWT |
+| `POST` | `/api/auth/forgot-password/send-otp` | Public | Verifies registered email exists and sends a 6-digit `RESET_PASSWORD` OTP |
+| `POST` | `/api/auth/forgot-password/reset` | Public | Verifies `RESET_PASSWORD` OTP, updates `users.password_hash` &amp; `updated_at` in PostgreSQL, emails confirmation |
 | `GET` | `/api/auth/me` | Bearer JWT | Returns authenticated user profile &amp; business details |
 | `POST` | `/api/contact` | Public | Saves enquiry (`MSC-2026-xxxxxx`) and emails user confirmation + portal notification |
 

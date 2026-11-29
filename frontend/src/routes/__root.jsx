@@ -145,7 +145,8 @@ function NavigationProgress() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const hideFooter = pathname === "/login" || pathname === "/register";
+  const hideFooter =
+    pathname === "/login" || pathname === "/register" || pathname === "/forgot-password";
 
   return (
     <QueryClientProvider client={queryClient}>

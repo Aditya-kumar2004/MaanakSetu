@@ -6,7 +6,7 @@ import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 
-const routeTreePath = path.resolve(process.cwd(), "src/routeTree.gen.js");
+const routeTreePath = path.resolve(import.meta.dirname, "src/routeTree.gen.js");
 
 function stripTypeScriptFooter(code) {
   return code.replace(/\n+import type \{[\s\S]*$/, "\n");
@@ -55,10 +55,11 @@ const routeTreeJsLoadPlugin = {
   },
 };
 
+// Clean TanStack Start's TypeScript footer on disk during both `dev` and `build`
+// so pure-JS tooling (VS Code, Vitest, Vite's dep scanner) never sees `import type` in routeTree.gen.js.
 const routeTreeJsCleanPlugin = {
   name: "route-tree-js-clean",
-  apply: "build",
-  async configResolved() {
+  async configureServer() {
     await cleanGeneratedRouteTreeFile();
   },
   async buildStart() {
