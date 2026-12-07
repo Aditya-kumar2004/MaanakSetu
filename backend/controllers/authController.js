@@ -62,27 +62,13 @@ async function issueOtpForPurpose({ res, emailLower, fullName, purpose, sendMail
   const otp = String(crypto.randomInt(100000, 1000000));
   const otpHash = await bcrypt.hash(otp, 8);
 
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query(
-      `UPDATE otp_verifications
-      SET consumed_at = NOW()
-      WHERE LOWER(email) = $1 AND purpose = $2 AND consumed_at IS NULL`,
-      [emailLower, purpose],
-    );
-    await client.query(
-      `INSERT INTO otp_verifications (email, purpose, otp_hash, expires_at)
-      VALUES ($1, $2, $3, NOW() + ($4 || ' minutes')::INTERVAL)`,
-      [emailLower, purpose, otpHash, String(OTP_EXPIRY_MINUTES)],
-    );
-    await client.query("COMMIT");
-  } catch (dbErr) {
-    await client.query("ROLLBACK");
-    throw dbErr;
-  } finally {
-    client.release();
-  }
+  const insertResult = await pool.query(
+    `INSERT INTO otp_verifications (email, purpose, otp_hash, expires_at)
+    VALUES ($1, $2, $3, NOW() + ($4 || ' minutes')::INTERVAL)
+    RETURNING id`,
+    [emailLower, purpose, otpHash, String(OTP_EXPIRY_MINUTES)],
+  );
+  const newOtpId = insertResult.rows[0].id;
 
   const emailPayload = {
     to: emailLower,
@@ -91,8 +77,22 @@ async function issueOtpForPurpose({ res, emailLower, fullName, purpose, sendMail
     expiresMinutes: OTP_EXPIRY_MINUTES,
   };
 
+  let mailResult;
+  try {
+    mailResult = await sendMailFn(emailPayload);
+  } catch (mailErr) {
+    await pool.query("DELETE FROM otp_verifications WHERE id = $1", [newOtpId]).catch(() => {});
+    throw mailErr;
+  }
+
+  await pool.query(
+    `UPDATE otp_verifications
+    SET consumed_at = NOW()
+    WHERE LOWER(email) = $1 AND purpose = $2 AND id <> $3 AND consumed_at IS NULL`,
+    [emailLower, purpose, newOtpId],
+  );
+
   if (!smtpConfigured) {
-    const mailResult = await sendMailFn(emailPayload);
     return res.status(200).json({
       success: true,
       email: emailLower,
@@ -103,12 +103,6 @@ async function issueOtpForPurpose({ res, emailLower, fullName, purpose, sendMail
       message: "OTP generated in local dev mode.",
     });
   }
-
-  setImmediate(() => {
-    sendMailFn(emailPayload).catch((err) => {
-      console.error("[MaanakSetu Mailer] OTP delivery failed:", err?.message || err);
-    });
-  });
 
   return res.status(200).json({
     success: true,

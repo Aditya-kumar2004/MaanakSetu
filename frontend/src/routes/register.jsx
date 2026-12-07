@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  ExternalLink,
   Info,
   KeyRound,
   Loader2,
@@ -17,8 +18,9 @@ import {
   ShieldCheck,
   Store,
   User,
+  X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -125,18 +127,132 @@ const stepFields = [
   ["consent"],
 ];
 
+const REGISTER_DRAFT_KEY = "maanaksetu-register-draft";
+const OTP_DRAFT_MAX_AGE_MS = 25 * 60 * 1000;
+const DEFAULT_FORM_VALUES = {
+  fullName: "",
+  email: "",
+  mobile: "",
+  password: "",
+  confirm: "",
+  businessName: "",
+  businessType: "",
+  gst: "",
+  address: "",
+  state: "",
+  district: "",
+  pin: "",
+  consent: false,
+};
+
+function loadRegisterDraft() {
+  try {
+    const raw = window.sessionStorage.getItem(REGISTER_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearRegisterDraft() {
+  try {
+    window.sessionStorage.removeItem(REGISTER_DRAFT_KEY);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+function LegalPreviewModal({ page, content, closeLabel, openNewTabLabel, onClose }) {
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="legal-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4 py-6 backdrop-blur-xs"
+    >
+      <div className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_28px_70px_rgba(6,27,89,0.3)] animate-modal-pop-in">
+        <div className="tricolor-bar h-1.5 shrink-0" aria-hidden />
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+          <div>
+            <h2 id="legal-modal-title" className="text-lg font-extrabold text-[rgb(0,28,92)]">
+              {content.title}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600">{content.subtitle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={closeLabel}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-3 overflow-y-auto px-5 py-4 sm:px-6">
+          {content.sections.map((sec) => (
+            <article
+              key={sec.heading}
+              className="rounded-xl border border-slate-200/80 bg-[#f8fbff] p-4"
+            >
+              <h3 className="text-sm font-bold text-[#082B70]">{sec.heading}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">{sec.body}</p>
+            </article>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3 sm:px-6">
+          <a
+            href={`/info/${page}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"
+          >
+            <span>{openNewTabLabel}</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          </a>
+          <Button
+            type="button"
+            onClick={onClose}
+            className="h-8 rounded-lg px-4 text-xs font-semibold"
+          >
+            {closeLabel}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RegisterPage() {
   const { t } = useSite();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
+  const [legalModal, setLegalModal] = useState(null);
   const [otpTargetEmail, setOtpTargetEmail] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [emailVerificationToken, setEmailVerificationToken] = useState("");
+  const [otpVerifiedAt, setOtpVerifiedAt] = useState(0);
   const [otpError, setOtpError] = useState("");
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const draftHydratedRef = useRef(false);
+  const lastSavedDraftRef = useRef("");
 
   const {
     register,
@@ -145,31 +261,19 @@ function RegisterPage() {
     watch,
     setValue,
     getValues,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
     mode: "onTouched",
-    defaultValues: {
-      fullName: "",
-      email: "",
-      mobile: "",
-      password: "",
-      confirm: "",
-      businessName: "",
-      businessType: "",
-      gst: "",
-      address: "",
-      state: "",
-      district: "",
-      pin: "",
-      consent: false,
-    },
+    defaultValues: DEFAULT_FORM_VALUES,
   });
 
   const rp = t.registerPage;
-  const watchedEmail = (watch("email") || "").trim().toLowerCase();
+  const allValues = watch();
+  const watchedEmail = (allValues.email || "").trim().toLowerCase();
   const isEmailVerified = Boolean(emailVerificationToken) && otpTargetEmail === watchedEmail;
-  const pw = watch("password") || "";
+  const pw = allValues.password || "";
   const pwRules = [
     { label: rp.pwRules[0], met: pw.length >= 8 },
     { label: rp.pwRules[1], met: /[A-Z]/.test(pw) },
@@ -179,15 +283,74 @@ function RegisterPage() {
   ];
 
   useEffect(() => {
-    if (otpTargetEmail && watchedEmail !== otpTargetEmail) {
-      setOtpTargetEmail("");
-      setOtpSent(false);
-      setOtpCode("");
-      setEmailVerificationToken("");
-      setOtpError("");
-      setOtpCooldown(0);
+    const draft = loadRegisterDraft();
+    if (draft) {
+      const savedValues = draft.values && typeof draft.values === "object" ? draft.values : {};
+      reset({
+        ...DEFAULT_FORM_VALUES,
+        ...savedValues,
+        password: "",
+        confirm: "",
+      });
+
+      const restoredEmail = (savedValues.email || "").trim().toLowerCase();
+      const hasFreshToken =
+        Boolean(draft.emailVerificationToken) &&
+        draft.otpTargetEmail === restoredEmail &&
+        (!draft.otpVerifiedAt || Date.now() - draft.otpVerifiedAt < OTP_DRAFT_MAX_AGE_MS);
+
+      if (hasFreshToken) {
+        setOtpTargetEmail(draft.otpTargetEmail);
+        setEmailVerificationToken(draft.emailVerificationToken);
+        setOtpVerifiedAt(draft.otpVerifiedAt || Date.now());
+      }
+
+      // Passwords are never persisted to sessionStorage; if returning after leaving the page,
+      // start at Step 0 so password fields are visible while keeping all other details and OTP badge.
+      setStep(0);
     }
-  }, [watchedEmail, otpTargetEmail]);
+    draftHydratedRef.current = true;
+  }, [reset]);
+
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+    const serialized = JSON.stringify({
+      step,
+      values: {
+        fullName: allValues.fullName || "",
+        email: allValues.email || "",
+        mobile: allValues.mobile || "",
+        businessName: allValues.businessName || "",
+        businessType: allValues.businessType || "",
+        gst: allValues.gst || "",
+        address: allValues.address || "",
+        state: allValues.state || "",
+        district: allValues.district || "",
+        pin: allValues.pin || "",
+        consent: Boolean(allValues.consent),
+      },
+      otpTargetEmail,
+      emailVerificationToken,
+      otpVerifiedAt,
+    });
+    if (serialized === lastSavedDraftRef.current) return;
+    lastSavedDraftRef.current = serialized;
+    try {
+      window.sessionStorage.setItem(REGISTER_DRAFT_KEY, serialized);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [step, allValues, otpTargetEmail, emailVerificationToken, otpVerifiedAt]);
+
+  function resetOtpState() {
+    setOtpTargetEmail("");
+    setOtpSent(false);
+    setOtpCode("");
+    setEmailVerificationToken("");
+    setOtpVerifiedAt(0);
+    setOtpError("");
+    setOtpCooldown(0);
+  }
 
   useEffect(() => {
     if (otpCooldown <= 0) return;
@@ -241,6 +404,7 @@ function RegisterPage() {
       const res = await verifyEmailOtp({ email: currentEmail, otp: cleanOtp });
       setOtpTargetEmail(currentEmail);
       setEmailVerificationToken(res.verificationToken);
+      setOtpVerifiedAt(Date.now());
       setOtpError("");
       toast.success(rp.otpVerifiedSuccess);
     } catch (err) {
@@ -262,6 +426,16 @@ function RegisterPage() {
     }
     setStep((s) => s + 1);
   }
+  function onInvalid(formErrors) {
+    const errorKeys = Object.keys(formErrors);
+    const badStep = stepFields.findIndex((fields) => fields.some((f) => errorKeys.includes(f)));
+    if (badStep !== -1 && badStep !== step) {
+      setStep(badStep);
+    }
+    const firstMsg = errorKeys.map((k) => formErrors[k]?.message).find(Boolean);
+    if (firstMsg) toast.error(firstMsg);
+  }
+
   async function onSubmit(d) {
     if (!isEmailVerified) {
       toast.error(rp.verifyEmailRequired);
@@ -270,6 +444,7 @@ function RegisterPage() {
     }
     try {
       const r = await registerBusiness({ ...d, emailVerificationToken });
+      clearRegisterDraft();
       toast.success(
         r.reference ? `${rp.regSuccessRedirect} (${r.reference})` : rp.regSuccessRedirect,
         { duration: 6000 },
@@ -280,7 +455,7 @@ function RegisterPage() {
     }
   }
 
-  const iconField = (id, label, icon, props = {}, required = true) => (
+  const iconField = (id, label, icon, props = {}, required = true, registerOptions) => (
     <IconField
       id={id}
       label={label}
@@ -290,7 +465,7 @@ function RegisterPage() {
       inputClassName="border-input"
       error={errors[id]?.message}
       {...props}
-      {...register(id)}
+      {...register(id, registerOptions)}
     />
   );
 
@@ -381,41 +556,55 @@ function RegisterPage() {
             ))}
           </ol>
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
+          <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
             {step === 0 && (
               <div className="grid gap-x-3 gap-y-1.5 sm:grid-cols-2 2xl:gap-3">
                 {iconField("fullName", rp.fullNameLabel, User, {
                   placeholder: rp.fullNamePlaceholder,
                   autoComplete: "name",
                 })}
-                {iconField("email", rp.emailLabel, Mail, {
-                  type: "email",
-                  placeholder: rp.emailPlaceholder,
-                  autoComplete: "email",
-                  rightButton: isEmailVerified ? (
-                    <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 2xl:h-10 2xl:px-3">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                      {rp.emailVerifiedBadge}
-                    </span>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={sendingOtp || otpCooldown > 0}
-                      className="h-8 shrink-0 rounded-lg border-[rgb(0,28,92)]/30 bg-white px-3 text-xs font-semibold text-[rgb(0,28,92)] hover:bg-blue-50 2xl:h-10 2xl:px-4"
-                      onClick={handleSendOtp}
-                    >
-                      {sendingOtp && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      {sendingOtp
-                        ? rp.sendingOtp
-                        : otpCooldown > 0
-                          ? `${rp.resendOtp} (${otpCooldown}s)`
-                          : otpSent
-                            ? rp.resendOtp
-                            : rp.sendOtp}
-                    </Button>
-                  ),
-                })}
+                {iconField(
+                  "email",
+                  rp.emailLabel,
+                  Mail,
+                  {
+                    type: "email",
+                    placeholder: rp.emailPlaceholder,
+                    autoComplete: "email",
+                    rightButton: isEmailVerified ? (
+                      <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 2xl:h-10 2xl:px-3">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                        {rp.emailVerifiedBadge}
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={sendingOtp || otpCooldown > 0}
+                        className="h-8 shrink-0 rounded-lg border-[rgb(0,28,92)]/30 bg-white px-3 text-xs font-semibold text-[rgb(0,28,92)] hover:bg-blue-50 2xl:h-10 2xl:px-4"
+                        onClick={handleSendOtp}
+                      >
+                        {sendingOtp && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {sendingOtp
+                          ? rp.sendingOtp
+                          : otpCooldown > 0
+                            ? `${rp.resendOtp} (${otpCooldown}s)`
+                            : otpSent
+                              ? rp.resendOtp
+                              : rp.sendOtp}
+                      </Button>
+                    ),
+                  },
+                  true,
+                  {
+                    onChange: (e) => {
+                      const nextEmail = (e.target.value || "").trim().toLowerCase();
+                      if (otpTargetEmail && nextEmail !== otpTargetEmail) {
+                        resetOtpState();
+                      }
+                    },
+                  },
+                )}
 
                 {(otpSent || otpError) && !isEmailVerified && (
                   <div
@@ -643,21 +832,21 @@ function RegisterPage() {
                 />
                 <span>
                   {rp.consentPrefix}{" "}
-                  <Link
-                    to="/info/$page"
-                    params={{ page: "terms" }}
-                    className="font-medium text-blue-600 underline"
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal("terms")}
+                    className="font-medium text-blue-600 underline hover:text-blue-800"
                   >
                     {t.footer.terms}
-                  </Link>{" "}
+                  </button>{" "}
                   {rp.consentAnd}{" "}
-                  <Link
-                    to="/info/$page"
-                    params={{ page: "privacy" }}
-                    className="font-medium text-blue-600 underline"
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal("privacy")}
+                    className="font-medium text-blue-600 underline hover:text-blue-800"
                   >
                     {t.footer.privacy}
-                  </Link>{" "}
+                  </button>{" "}
                   {rp.consentSuffix} <span className="text-destructive">*</span>
                 </span>
               </label>
@@ -704,6 +893,15 @@ function RegisterPage() {
         </div>
       </div>
       <AuthFeatureStrip />
+      {legalModal && (
+        <LegalPreviewModal
+          page={legalModal}
+          content={t.subpages.legal[legalModal] ?? t.subpages.legal.terms}
+          closeLabel={rp.legalCloseBtn}
+          openNewTabLabel={rp.legalOpenNewTab}
+          onClose={() => setLegalModal(null)}
+        />
+      )}
     </div>
   );
 }

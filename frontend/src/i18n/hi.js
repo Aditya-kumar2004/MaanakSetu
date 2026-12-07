@@ -600,6 +600,8 @@ export const hi = {
     captchaLabel: "सुरक्षा सत्यापन (कैप्चा)",
     captchaPlaceholder: "कैप्चा दर्ज करें",
     newCaptchaLabel: "नया कैप्चा",
+    captchaValidFor: "वैध समय",
+    captchaExpired: "समय समाप्त — रिफ्रेश करें",
     remember: "मुझे याद रखें",
     forgotPass: "पासवर्ड भूल गए?",
     newHere: "मानकसेतु पर नए हैं?",
@@ -737,6 +739,8 @@ export const hi = {
     consentPrefix: "मैं मानकसेतु के",
     consentAnd: "और",
     consentSuffix: "से सहमत हूँ।",
+    legalOpenNewTab: "पूरा पृष्ठ खोलें",
+    legalCloseBtn: "बंद करें",
     regSuccessRedirect: "पंजीकरण सफल रहा! कृपया लॉगिन करें।",
   },
 

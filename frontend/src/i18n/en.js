@@ -614,6 +614,8 @@ export const en = {
     captchaLabel: "Security Verification",
     captchaPlaceholder: "Enter captcha",
     newCaptchaLabel: "New captcha",
+    captchaValidFor: "Valid for",
+    captchaExpired: "Expired — refresh",
     remember: "Remember me",
     forgotPass: "Forgot password?",
     newHere: "New to MaanakSetu?",
@@ -752,6 +754,8 @@ export const en = {
     consentPrefix: "I agree to the",
     consentAnd: "and",
     consentSuffix: "of MaanakSetu.",
+    legalOpenNewTab: "Open full page",
+    legalCloseBtn: "Close",
     regSuccessRedirect: "Registration successful! Please log in.",
   },
 

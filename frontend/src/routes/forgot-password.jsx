@@ -498,7 +498,11 @@ function ForgotPasswordPage() {
                 autoComplete="email"
                 placeholder={fp.emailPlaceholder}
                 error={errors.email?.message}
-                {...register("email")}
+                {...register("email", {
+                  onChange: () => {
+                    if (otpError) setOtpError("");
+                  },
+                })}
               />
 
               <IconField
@@ -547,6 +551,8 @@ function ForgotPasswordPage() {
                   ))}
                 </ul>
               </div>
+
+              <FieldError message={otpError} />
 
               <Button
                 type="submit"

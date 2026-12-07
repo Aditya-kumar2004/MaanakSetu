@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 
 const LOCKUP_LOGO_PATH = path.resolve(
@@ -11,6 +12,41 @@ const HEADER_LOGO_CID = "maanaksetu-header-logo";
 let cachedTransporter = null;
 let cachedConfigKey = null;
 let cachedLogoBuffer;
+let warnedFromMismatchKey = null;
+
+function resolveSenderAddress({ rawFrom, host, user }) {
+  const trimmedFrom = (rawFrom || "").trim();
+  const isGmail = host.toLowerCase() === "smtp.gmail.com";
+
+  if (!trimmedFrom) {
+    return user ? `MaanakSetu Portal <${user}>` : "";
+  }
+
+  const angleMatch = trimmedFrom.match(/^(.*)<([^>]+)>$/);
+  const displayName = angleMatch
+    ? angleMatch[1].trim().replace(/^["']|["']$/g, "").trim()
+    : "";
+  const fromEmail = angleMatch ? angleMatch[2].trim() : trimmedFrom;
+
+  if (
+    isGmail &&
+    user &&
+    fromEmail &&
+    fromEmail.toLowerCase() !== user.toLowerCase() &&
+    process.env.SMTP_ALLOW_ALIAS_FROM !== "true"
+  ) {
+    const mismatchKey = `${user.toLowerCase()}|${fromEmail.toLowerCase()}`;
+    if (warnedFromMismatchKey !== mismatchKey) {
+      warnedFromMismatchKey = mismatchKey;
+      console.warn(
+        `[MaanakSetu Mailer] SMTP_FROM (${fromEmail}) differs from Gmail SMTP_USER (${user}). Using ${user} as sender so Gmail does not block or spam-filter the message.`,
+      );
+    }
+    return `${displayName || "MaanakSetu Portal"} <${user}>`;
+  }
+
+  return trimmedFrom;
+}
 
 function getSmtpConfig() {
   const user = (process.env.SMTP_USER || "").trim();
@@ -19,7 +55,11 @@ function getSmtpConfig() {
   const pass = host.toLowerCase() === "smtp.gmail.com" ? rawPass.replace(/\s+/g, "") : rawPass;
   const port = Number(process.env.SMTP_PORT || 587);
   const secure = process.env.SMTP_SECURE === "true" || port === 465;
-  const from = (process.env.SMTP_FROM || (user ? `MaanakSetu Portal <${user}>` : "")).trim();
+  const from = resolveSenderAddress({
+    rawFrom: process.env.SMTP_FROM,
+    host,
+    user,
+  });
   const contactReceiver = (process.env.CONTACT_RECEIVER_EMAIL || user || "").trim();
 
   const hasAuth = Boolean(user && pass);
@@ -40,20 +80,26 @@ function getSmtpConfig() {
   };
 }
 
+function resetTransporter() {
+  if (cachedTransporter && typeof cachedTransporter.close === "function") {
+    cachedTransporter.close();
+  }
+  cachedTransporter = null;
+  cachedConfigKey = null;
+}
+
 function getTransporter(config) {
-  const configKey = `${config.host}:${config.port}:${config.secure}:${config.user}:${config.pass.length}`;
+  const passDigest = config.pass
+    ? crypto.createHash("sha256").update(config.pass).digest("hex").slice(0, 12)
+    : "";
+  const configKey = `${config.host}:${config.port}:${config.secure}:${config.user}:${passDigest}`;
   if (cachedTransporter && cachedConfigKey === configKey) {
     return cachedTransporter;
   }
 
-  if (cachedTransporter && typeof cachedTransporter.close === "function") {
-    cachedTransporter.close();
-  }
+  resetTransporter();
 
   const transportOptions = {
-    pool: true,
-    maxConnections: 3,
-    maxMessages: 100,
     host: config.host,
     port: config.port,
     secure: config.secure,
@@ -73,6 +119,12 @@ function getTransporter(config) {
   cachedTransporter = nodemailer.createTransport(transportOptions);
   cachedConfigKey = configKey;
   return cachedTransporter;
+}
+
+function isTransientTransportError(err) {
+  if (!err) return false;
+  if (err.code === "EAUTH" || err.responseCode === 535) return false;
+  return ["ECONNRESET", "ETIMEDOUT", "ESOCKET", "ECONNECTION", "EPIPE"].includes(err.code);
 }
 
 function getHeaderLogoBuffer() {
@@ -166,19 +218,34 @@ async function sendMailWithFallback({ to, replyTo, subject, text, html, devTag }
     };
   }
 
-  const transporter = getTransporter(config);
   const attachments = getHeaderAttachments();
+  const mailOptions = {
+    from: config.from || config.user || "no-reply@maanaksetu.local",
+    to,
+    ...(replyTo ? { replyTo } : {}),
+    subject,
+    text,
+    html,
+    attachments,
+  };
 
   try {
-    const info = await transporter.sendMail({
-      from: config.from || config.user || "no-reply@maanaksetu.local",
-      to,
-      ...(replyTo ? { replyTo } : {}),
-      subject,
-      text,
-      html,
-      attachments,
-    });
+    let info;
+    try {
+      info = await getTransporter(config).sendMail(mailOptions);
+    } catch (firstErr) {
+      if (!isTransientTransportError(firstErr)) throw firstErr;
+      resetTransporter();
+      info = await getTransporter(config).sendMail(mailOptions);
+    }
+
+    if (
+      Array.isArray(info.rejected) &&
+      info.rejected.length > 0 &&
+      (!info.accepted || info.accepted.length === 0)
+    ) {
+      throw new Error(`SMTP server rejected recipient(s): ${info.rejected.join(", ")}`);
+    }
 
     return {
       mode: "smtp",
@@ -457,13 +524,13 @@ async function sendContactEmails({ fullName, email, mobile, subject, message, re
     }),
     adminRecipient
       ? sendMailWithFallback({
-          to: adminRecipient,
-          replyTo: email,
-          subject: adminMailSubject,
-          text: adminMailText,
-          html: adminMailHtml,
-          devTag: "Contact Message -> SMTP_USER",
-        })
+        to: adminRecipient,
+        replyTo: email,
+        subject: adminMailSubject,
+        text: adminMailText,
+        html: adminMailHtml,
+        devTag: "Contact Message -> SMTP_USER",
+      })
       : Promise.resolve({ mode: config.configured ? "smtp" : "dev-fallback", sent: false }),
   ]);
 

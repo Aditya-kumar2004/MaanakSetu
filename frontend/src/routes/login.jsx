@@ -1,27 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-  BarChart3,
-  Bell,
-  Loader2,
-  Lock,
-  LogIn,
-  MonitorCheck,
-  QrCode,
-  RefreshCw,
-  User,
-} from "lucide-react";
-import { useState } from "react";
+import { BarChart3, Bell, Loader2, Lock, LogIn, MonitorCheck, QrCode, User } from "lucide-react";
+import { useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { FieldError } from "@/components/common/FieldError";
+import { CaptchaField } from "@/components/common/CaptchaField";
 import { IconField } from "@/components/common/IconField";
 import { AuthFeatureStrip } from "@/components/layout/AuthFeatureStrip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useSite } from "@/i18n/useSite";
 import { login } from "@/services/auth";
 
@@ -44,11 +32,7 @@ export const Route = createFileRoute("/login")({
 
 const leftBenefitIcons = [MonitorCheck, QrCode, Bell, BarChart3];
 
-function generateCaptcha() {
-  return Math.random().toString(36).slice(2, 7).toUpperCase();
-}
-
-function createLoginSchema(expectedCaptcha) {
+function createLoginSchema(captchaValidatorRef) {
   return z
     .object({
       identifier: z
@@ -60,28 +44,39 @@ function createLoginSchema(expectedCaptcha) {
           "Enter a valid email or 10-digit mobile number",
         ),
       password: z.string().min(8, "Password must be at least 8 characters"),
-      captcha: z.string().trim().min(1, "Enter the characters shown"),
+      captcha: z.string(),
       remember: z.boolean(),
     })
-    .refine((data) => data.captcha.toUpperCase() === expectedCaptcha, {
-      path: ["captcha"],
-      message: "Captcha does not match. Try again.",
+    .superRefine((data, ctx) => {
+      const check = captchaValidatorRef.current(data.captcha);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["captcha"],
+          message: check.message,
+        });
+      }
     });
 }
 
 function LoginPage() {
   const { t } = useSite();
   const navigate = useNavigate();
-  const [captcha, setCaptcha] = useState("7KQ2M");
+  const captchaValidatorRef = useRef(() => ({
+    valid: false,
+    message: "Enter the characters shown",
+  }));
+  const loginSchema = useMemo(() => createLoginSchema(captchaValidatorRef), []);
 
   const {
     register,
     handleSubmit,
     setValue,
+    clearErrors,
     watch,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(createLoginSchema(captcha)),
+    resolver: zodResolver(loginSchema),
     defaultValues: { identifier: "", password: "", captcha: "", remember: false },
   });
 
@@ -199,40 +194,21 @@ function LoginPage() {
             />
 
             {/* Security verification captcha */}
-            <div className="space-y-0.5 2xl:space-y-1">
-              <Label
-                htmlFor="captcha"
-                className="text-[11px] font-semibold text-slate-800 2xl:text-xs"
-              >
-                {t.loginPage.captchaLabel} <span className="text-destructive">*</span>
-              </Label>
-              <div className="flex items-center gap-2">
-                <div
-                  aria-label={`Captcha: ${captcha.split("").join(" ")}`}
-                  className="grid h-8 w-24 shrink-0 select-none place-items-center rounded-lg border border-slate-200 bg-[#EEF5FF] font-mono text-xs font-bold italic tracking-[0.2em] text-[#082B70] line-through decoration-[#F58220]/70 2xl:h-9 2xl:text-sm"
-                >
-                  {captcha}
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 shrink-0 rounded-lg border-slate-200 bg-white 2xl:h-9 2xl:w-9"
-                  aria-label={t.loginPage.newCaptchaLabel}
-                  onClick={() => setCaptcha(generateCaptcha())}
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-[#082B70]" />
-                </Button>
-                <Input
-                  id="captcha"
-                  className="h-8 rounded-lg border-slate-200 bg-white text-xs sm:text-sm 2xl:h-9"
-                  placeholder={t.loginPage.captchaPlaceholder}
-                  aria-invalid={!!errors.captcha}
-                  {...register("captcha")}
-                />
-              </div>
-              <FieldError message={errors.captcha?.message} />
-            </div>
+            <CaptchaField
+              id="captcha"
+              label={t.loginPage.captchaLabel}
+              placeholder={t.loginPage.captchaPlaceholder}
+              newCaptchaLabel={t.loginPage.newCaptchaLabel}
+              validForPrefix={t.loginPage.captchaValidFor}
+              expiredLabel={t.loginPage.captchaExpired}
+              validatorRef={captchaValidatorRef}
+              error={errors.captcha?.message}
+              inputProps={register("captcha")}
+              onRefresh={() => {
+                setValue("captcha", "");
+                clearErrors("captcha");
+              }}
+            />
 
             <div className="flex items-center justify-between pt-0.5 text-[11px] 2xl:text-xs">
               <label className="flex items-center gap-2 text-slate-600">
