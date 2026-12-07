@@ -30,4 +30,4 @@ npm run dev
 - `videos/clip1.mp4`, `videos/clip2.mp4`, `videos/clip3.mp4` (+ `-poster.webp`) — hero background videos & posters
 - `images/footerBg.webp` — footer background artwork
 - `images/maanaksetu-logo.webp`, `images/ministry-maanaksetu-lockup.png` — MaanakSetu logos
-- `images/Indian Scale Verification Certificate.png`, `images/maanaksetu-contact-illustration.png`, `images/register-backdrop.jpg`, `images/register-scale.webp`, `images/stats-skyline.webp` — page & section illustrations
+- `images/Indian Scale Verification Certificate.png`, `images/forgot-password-otp.png`, `images/maanaksetu-contact-illustration.png`, `images/register-backdrop.jpg`, `images/register-scale.webp`, `images/stats-skyline.webp` — page & section illustrations

@@ -22,7 +22,7 @@ is `src/routes/__root.jsx`.
 
 ## APIs Built & Used (Simple Guide)
 
-All frontend API requests go through `postJson(path, body)` in `src/lib/api.js`, which sends `POST` requests to `VITE_API_URL` (default: `http://localhost:5000`).
+All frontend API requests go through `postJson(path, body)` and `getJson(path)` in `src/lib/api.js`, which attach the stored `Authorization: Bearer <token>` header (when signed in) and target `VITE_API_URL` (default: `http://localhost:5000`).
 
 ### Backend APIs (`backend/`, port `5000`)
 
@@ -46,14 +46,29 @@ All frontend API requests go through `postJson(path, body)` in `src/lib/api.js`,
    - **What it does:** Protected route that verifies the `Bearer <token>` header and returns the logged-in user and business profile from PostgreSQL.
    - **Used in frontend?** Not yet (ready in backend for profile/dashboard fetches).
 
-7. **`POST /api/contact`** (`backend/routes/contactRoutes.js` -> `submitContact`)
-   - **What it does:** Validates contact form fields, saves the message in PostgreSQL (`contact_messages`) with a reference ID (`MSC-2026-XXXXXX`), and sends confirmation/admin emails in the background.
+7. **`POST /api/contact`** (`backend/routes/contactRoutes.js` -> `optionalAuth` + `submitContact`)
+   - **What it does:** Validates contact form fields, links the submission to an existing `users.id` if matched, saves the message in `contact_messages` (`MSC-2026-XXXXXX`), and sends confirmation/admin emails in the background.
 
-8. **`POST /api/auth/forgot-password/send-otp`** (`backend/routes/authRoutes.js` -> `sendForgotPasswordOtp`)
+8. **`GET /api/contact`** (`backend/routes/contactRoutes.js` -> `requireAuth` + `listContactMessages`)
+   - **What it does:** Protected route that returns contact submissions joined with user/business details (`ADMIN` and `OFFICER` see all records; other users see only their own).
+
+9. **`POST /api/auth/forgot-password/send-otp`** (`backend/routes/authRoutes.js` -> `sendForgotPasswordOtp`)
    - **What it does:** Checks that the email exists in `users` (and is not `SUSPENDED`), enforces a 45-second cooldown, saves a 6-digit `RESET_PASSWORD` OTP (valid for 10 minutes) in `otp_verifications`, and sends the OTP email in the background. It does **not** change the password yet.
 
-9. **`POST /api/auth/forgot-password/reset`** (`backend/routes/authRoutes.js` -> `resetPasswordWithOtp`)
-   - **What it does:** Verifies the 6-digit `RESET_PASSWORD` OTP first, hashes `newPassword` with `bcryptjs`, and inside one PostgreSQL transaction marks the OTP consumed (`consumed_at = NOW()`) and updates `users.password_hash` and `users.updated_at`. Then it sends a confirmation greeting email in the background.
+10. **`POST /api/auth/forgot-password/reset`** (`backend/routes/authRoutes.js` -> `resetPasswordWithOtp`)
+    - **What it does:** Verifies the 6-digit `RESET_PASSWORD` OTP first, hashes `newPassword` with `bcryptjs`, and inside one PostgreSQL transaction marks the OTP consumed (`consumed_at = NOW()`) and updates `users.password_hash` and `users.updated_at`. Then it sends a confirmation greeting email in the background.
+
+11. **`POST /api/grievances/send-otp`** (`backend/routes/grievanceRoutes.js` -> `optionalAuth` + `sendGrievanceOtp`)
+    - **What it does:** Enforces a 45-second cooldown and emails a 6-digit `GRIEVANCE` OTP (`10m` expiry) for guest grievance verification.
+
+12. **`POST /api/grievances/verify-otp`** (`backend/routes/grievanceRoutes.js` -> `optionalAuth` + `verifyGrievanceOtp`)
+    - **What it does:** Verifies the 6-digit `GRIEVANCE` OTP and returns a single-use `verificationToken` required by guest submissions.
+
+13. **`POST /api/grievances`** (`backend/routes/grievanceRoutes.js` -> `optionalAuth` + `submitGrievance`)
+    - **What it does:** Enforces a `60s` cooldown and `5/hour` cap per email, checks either matching signed-in account (`ACCOUNT`) or single-use OTP token (`EMAIL_OTP`), inserts into `grievances` (`GRV-2026-XXXXXX`), and sends user/admin emails in the background.
+
+14. **`GET /api/grievances`** (`backend/routes/grievanceRoutes.js` -> `requireAuth` + `listGrievances`)
+    - **What it does:** Protected route that returns grievances joined with user/business details (`ADMIN` and `OFFICER` see all records; other users see only their own).
 
 ### Frontend API Calls (`frontend/src/`)
 
@@ -92,7 +107,17 @@ All frontend API requests go through `postJson(path, body)` in `src/lib/api.js`,
    - **Used in:** `src/routes/forgot-password.jsx`
    - **What it does:** Verifies the 6-digit email OTP, saves the new password in PostgreSQL (`users.password_hash`), and triggers the sparkling green greeting popup.
 
-### Note on Dashboard & Mock Services (No Backend API Called Yet)
+8. **`GET /api/contact` & `GET /api/grievances`**
+   - **Functions:** `fetchContactMessages()` (`src/services/contact.js`) and `fetchGrievances()` (`src/services/grievance.js`)
+   - **Used in:** `src/routes/dashboard.$role.jsx`
+   - **What it does:** Loads Contact Us and Grievance records for the signed-in user's dashboard (`ADMIN`/`OFFICER` see all; other roles see their own).
 
-- **Dashboard (`src/routes/dashboard.$role.jsx`):** Reads the logged-in user from `localStorage` via `getStoredAuth()` instead of calling `GET /api/auth/me`.
+9. **`POST /api/grievances/send-otp`, `POST /api/grievances/verify-otp`, & `POST /api/grievances`**
+   - **Functions:** `sendGrievanceOtp()`, `verifyGrievanceOtp()`, `submitGrievance()` in `src/services/grievance.js`
+   - **Used in:** `src/components/sections/InfoSubpages.jsx` (rendered at `/info/grievance`)
+   - **What it does:** Verifies guest email via 6-digit OTP (skipped when logged in with a matching account email) and submits grievances (`GRV-2026-XXXXXX`).
+
+### Note on Dashboard Auth & Mock Services
+
+- **Dashboard (`src/routes/dashboard.$role.jsx`):** Reads the signed-in session from `localStorage` via `getStoredAuth()` for routing/profile header display and calls live `GET /api/contact` and `GET /api/grievances` for the dashboard tables. `GET /api/auth/me` is available in backend when full profile hydration is added.
 - **Certificate Verification (`src/services/certificates.js`):** `verifyCertificate(id)` currently reads local mock data (`@/data/mock`) instead of a backend API.

@@ -72,20 +72,24 @@
 - [x] **Email OTP Verification &amp; 3-Step Business Registration**
   - Implemented `POST /api/auth/send-email-otp` and `POST /api/auth/verify-email-otp` backed by `otp_verifications` (6-digit cryptographic OTP, bcrypt hash, 45s resend cooldown, 5-attempt cap, single-use token).
   - Server-side enforcement inside `POST /api/auth/register` transactions inserting both `users` (`email_verified = TRUE`) and `businesses`, then redirecting users straight to `/login`.
-- [x] **Unified Role-Based Login (`/login`) &amp; Forgot Password Reset (`/forgot-password`)**
-  - Single login form accepting Email or 10-digit Mobile + Password + Captcha; backend auto-resolves the user's role from PostgreSQL (`users` joined with `roles`), returns a signed JWT, and routes to `/dashboard/$role`.
+  - Added in-page Terms &amp; Conditions and Privacy Policy modal dialogs alongside `sessionStorage` draft persistence so filled form fields and verified email state survive navigation/reloads.
+- [x] **Unified Role-Based Login (`/login`), 60s Captcha &amp; Forgot Password Reset (`/forgot-password`)**
+  - Single login form accepting Email or 10-digit Mobile + Password + auto-expiring **60-second Captcha** ([CaptchaField.jsx](./frontend/src/components/common/CaptchaField.jsx)); backend auto-resolves the user's role from PostgreSQL (`users` joined with `roles`), returns a signed JWT, and routes to `/dashboard/$role`.
   - Built `/forgot-password` flow: users enter registered email, new password, and confirm password (with live 5-rule checklist), receive a 6-digit `RESET_PASSWORD` OTP via email, and upon OTP verification `resetPasswordWithOtp` updates `users.password_hash` &amp; `updated_at` inside a PostgreSQL transaction before showing a sparkling green confirmation greeting modal and emailing a confirmation notice.
 - [x] **PostgreSQL Role Sync Trigger**
   - Added `users.role_name` kept synchronized with `roles(id)` automatically via `sync_user_role_name()` and `trg_users_sync_role_name` ([add_user_role_name.sql](./backend/sql/add_user_role_name.sql)).
-- [x] **Contact Us Workflow &amp; Branded SMTP Mailer (`/contact`)**
-  - Connected `/contact` to `POST /api/contact`, logging enquiries (`MSC-2026-xxxxxx`) in `contact_messages` and dispatching two branded HTML emails asynchronously via a pooled, startup-warmed `nodemailer` transport ([mailer.js](./backend/utils/mailer.js)) with inline `cid:` Ministry &amp; MaanakSetu logo artwork:
-    1. A thank-you &amp; enquiry confirmation email to the **user's email**.
-    2. A full support notification to **`SMTP_USER`** with `replyTo` set to the sender.
+- [x] **Contact Us &amp; Grievance Portal (`/contact` &amp; `/info/grievance`) with Branded SMTP Mailer**
+  - Connected `/contact` (`POST /api/contact`) to log enquiries (`MSC-2026-xxxxxx`) in `contact_messages`, and `/info/grievance` (`POST /api/grievances`) to log grievances (`GRV-2026-xxxxxx`) in `grievances` with PostgreSQL rate limiting (`60s` cooldown + max `5/hour` per email).
+  - Guest grievance submitters must verify their email via `GRIEVANCE` Email OTP (`POST /api/grievances/send-otp` &amp; `POST /api/grievances/verify-otp`) consumed atomically inside the submission transaction, while matching signed-in accounts verify directly (`ACCOUNT`).
+  - Dispatches branded HTML emails asynchronously via a pooled, startup-warmed `nodemailer` transport ([mailer.js](./backend/utils/mailer.js)) with inline `cid:` Ministry &amp; MaanakSetu logo artwork (confirmation to user + support notification to `SMTP_USER` with `replyTo`).
+- [x] **Role-Scoped Dashboard Records (`/dashboard/$role`) &amp; Custom 404 Page**
+  - Connected [dashboard.$role.jsx](./frontend/src/routes/dashboard.$role.jsx) to live `GET /api/contact` and `GET /api/grievances` endpoints ([supportRecords.js](./backend/utils/supportRecords.js)): `ADMIN` and `OFFICER` view all submissions joined with user/business details, while regular users view their own.
+  - Added branded MaanakSetu 404 Not Found page ([NotFoundPage.jsx](./frontend/src/components/common/NotFoundPage.jsx)) wired via `notFoundComponent` in [\_\_root.jsx](./frontend/src/routes/__root.jsx), plus pure-JS `routeTree.gen.js` cleanup hooks in [vite.config.js](./frontend/vite.config.js).
 
 ### Planned Next Phases
 
 - [ ] **Remaining Domain Tables**: `instruments`, `applications`, `inspections`, `test_centres`, `certificates`, `uploaded_documents`, `notifications`, and `audit_logs`.
-- [ ] **Role-Specific Dashboards (`BUSINESS`, `OFFICER`, `GATC`, `ADMIN`)**: Replace starter dashboard views in [dashboard.$role.jsx](./frontend/src/routes/dashboard.$role.jsx) with live CRUD APIs and role-guarded backend routes.
+- [ ] **Full Role Workflows (`BUSINESS`, `OFFICER`, `GATC`, `ADMIN`)**: Expand [dashboard.$role.jsx](./frontend/src/routes/dashboard.$role.jsx) beyond live Contact/Grievance tables to instrument registration, inspection scheduling, and grievance status management.
 - [ ] **Document Upload &amp; Live QR Certificate Verification**: Connect PDF/certificate generation and `/info/verify` queries to PostgreSQL `certificates`.
 - [ ] **Admin Provisioning &amp; Expiry Alerts**: Admin portal to onboard LMO/GATC users and scheduled renewal reminder notifications.
 
@@ -111,38 +115,45 @@ Project/
 │   │   └── db.js                      # PostgreSQL Pool & connectivity check
 │   ├── controllers/
 │   │   ├── authController.js          # OTP send/verify, business register, login, forgot-password reset, getMe
-│   │   └── contactController.js       # Contact persistence & non-blocking branded mail dispatch
+│   │   ├── contactController.js       # Contact persistence, listing & non-blocking branded mail dispatch
+│   │   └── grievanceController.js     # Grievance OTP/submission, rate limiting, listing & mail dispatch
 │   ├── middleware/
-│   │   └── authMiddleware.js          # Bearer JWT verification middleware
+│   │   └── authMiddleware.js          # Bearer JWT requireAuth & optionalAuth middleware
 │   ├── routes/
 │   │   ├── authRoutes.js              # /api/auth/* routes
-│   │   └── contactRoutes.js           # /api/contact route
+│   │   ├── contactRoutes.js           # /api/contact routes
+│   │   └── grievanceRoutes.js         # /api/grievances/* routes
 │   ├── sql/
 │   │   ├── add_user_role_name.sql     # users.role_name column + BEFORE INSERT/UPDATE sync trigger
 │   │   ├── contact_messages.sql       # Contact submissions DDL
-│   │   └── otp_verifications.sql      # Email OTP verifications DDL
+│   │   ├── grievances.sql             # Grievances DDL (status, verification_method, indexes)
+│   │   └── otp_verifications.sql      # Email OTP verifications DDL (REGISTER, RESET_PASSWORD, GRIEVANCE)
 │   ├── utils/
 │   │   ├── contactTable.js            # Idempotent contact_messages table setup
+│   │   ├── grievanceTable.js          # Idempotent grievances table setup
 │   │   ├── mailer.js                  # Pooled Nodemailer SMTP, startup warmup & branded HTML templates
-│   │   └── otpTable.js                # Idempotent otp_verifications table setup
+│   │   ├── otpService.js              # Shared OTP issue, bcrypt verify & FOR UPDATE token consumption
+│   │   ├── otpTable.js                # Idempotent otp_verifications table setup
+│   │   └── supportRecords.js          # Shared user linking & role-scoped contact/grievance queries
 │   ├── validators/
 │   │   ├── authValidator.js           # Zod schemas for OTP, register & login
-│   │   └── contactValidator.js        # Zod schema for contact form
+│   │   ├── contactValidator.js        # Zod schema for contact form
+│   │   └── grievanceValidator.js      # Zod schema for grievance form
 │   ├── .env.example                   # Environment template (DB, JWT, CORS, SMTP)
 │   ├── package.json
 │   └── server.js                      # Express app entry point (port 5000)
 │
 └── frontend/
     ├── public/
-    │   ├── images/                    # Ministry + MaanakSetu lockup, register backdrop, illustrations
+    │   ├── images/                    # Ministry + MaanakSetu lockup, backdrops, illustrations
     │   └── videos/                    # Hero background video clips & posters
     ├── src/
-    │   ├── components/                # Layout (Header, UtilityBar, Footer), sections & UI primitives
+    │   ├── components/                # Common (CaptchaField, NotFoundPage), Layout (Header, UtilityBar, Footer), sections & UI primitives
     │   ├── i18n/                      # SiteProvider, useSite hook, English & Hindi dictionaries
     │   ├── lib/                       # Shared API client (api.js), password rules, utilities
     │   ├── routes/                    # File-based TanStack routes (/, /login, /register, /forgot-password, /contact, /info/$page, /dashboard/$role)
-    │   ├── services/                  # Auth, contact & certificate service wrappers
-    │   └── test/                      # Vitest test suite
+    │   ├── services/                  # Auth, contact, grievance & certificate service wrappers
+    │   └── test/                      # Vitest test suite (5 test files, 12 tests)
     ├── package.json
     ├── README.md
     └── vite.config.js
@@ -159,8 +170,9 @@ Active tables inside database **`maanaksetu`**:
 | `roles` | Portal role lookup | `id` (PK), `role_name` (`BUSINESS`, `OFFICER`, `GATC`, `ADMIN`) |
 | `users` | Registered accounts &amp; auth | `id` (PK), `role_id` (FK &rarr; `roles.id`), `role_name` (trigger-synced), `full_name`, `email`, `mobile`, `password_hash`, `email_verified`, `mobile_verified`, `account_status` |
 | `businesses` | Business profiles linked to `BUSINESS` users | `id` (PK), `user_id` (FK &rarr; `users.id`), `business_name`, `business_type`, `registration_number`, `address`, `state`, `district`, `pincode` |
-| `otp_verifications` | Email OTP lifecycle tracking | `id` (PK), `email`, `purpose` (`REGISTER` / `RESET_PASSWORD`), `otp_hash`, `verification_token`, `attempts`, `max_attempts`, `expires_at`, `verified_at`, `consumed_at` |
-| `contact_messages` | Contact Us enquiries &amp; mail audit | `id` (PK), `reference_code` (`MSC-2026-xxxxxx`), `full_name`, `email`, `mobile`, `subject`, `message`, `user_email_sent`, `admin_email_sent` |
+| `otp_verifications` | Email OTP lifecycle tracking | `id` (PK), `email`, `purpose` (`REGISTER` / `RESET_PASSWORD` / `GRIEVANCE`), `otp_hash`, `verification_token`, `attempts`, `max_attempts`, `expires_at`, `verified_at`, `consumed_at` |
+| `contact_messages` | Contact Us enquiries &amp; mail audit | `id` (PK), `reference_code` (`MSC-2026-xxxxxx`), `user_id` (FK &rarr; `users.id`), `full_name`, `email`, `mobile`, `subject`, `message`, `user_email_sent`, `admin_email_sent` |
+| `grievances` | Public &amp; user grievance submissions | `id` (PK), `reference_code` (`GRV-2026-xxxxxx`), `user_id` (FK &rarr; `users.id`), `full_name`, `email`, `mobile`, `certificate_id`, `category`, `message`, `status`, `verification_method`, `user_email_sent`, `admin_email_sent` |
 
 ---
 
@@ -178,7 +190,12 @@ Base URL: `http://localhost:5000`
 | `POST` | `/api/auth/forgot-password/send-otp` | Public | Verifies registered email exists and sends a 6-digit `RESET_PASSWORD` OTP |
 | `POST` | `/api/auth/forgot-password/reset` | Public | Verifies `RESET_PASSWORD` OTP, updates `users.password_hash` &amp; `updated_at` in PostgreSQL, emails confirmation |
 | `GET` | `/api/auth/me` | Bearer JWT | Returns authenticated user profile &amp; business details |
-| `POST` | `/api/contact` | Public | Saves enquiry (`MSC-2026-xxxxxx`) and emails user confirmation + portal notification |
+| `POST` | `/api/contact` | Public / Optional JWT | Saves enquiry (`MSC-2026-xxxxxx`), links user if matched, emails confirmation + portal notification |
+| `GET` | `/api/contact` | Bearer JWT | Lists contact messages (`ADMIN`/`OFFICER` see all; others see their own) |
+| `POST` | `/api/grievances/send-otp` | Public / Optional JWT | Sends a 6-digit `GRIEVANCE` Email OTP (`45s` cooldown, `10m` expiry) for guest submissions |
+| `POST` | `/api/grievances/verify-otp` | Public / Optional JWT | Verifies the 6-digit `GRIEVANCE` OTP and returns a single-use `verificationToken` |
+| `POST` | `/api/grievances` | Public / Optional JWT | Rate-limited (`60s` cooldown, `5/hr`), enforces guest OTP or verified account, saves `GRV-2026-xxxxxx` |
+| `GET` | `/api/grievances` | Bearer JWT | Lists grievances (`ADMIN`/`OFFICER` see all; others see their own) |
 
 ---
 
@@ -234,12 +251,12 @@ npm run dev
 
 ## Verification &amp; Quality Checks
 
-Run frontend formatting, linting, production SSR/client build, and Vitest unit tests from the `frontend/` directory (stop `npm run dev` before running `npm run build` on Windows to avoid `routeTree.gen.js` file-lock races):
+Run frontend linting, Vitest unit tests, and production SSR/client build from the `frontend/` directory ([vite.config.js](./frontend/vite.config.js) automatically keeps `routeTree.gen.js` free of TypeScript syntax):
 
-
+```powershell
 cd frontend
-npm run dev
 npm run lint
-npm run build
 npm test
+npm run build
+```
 
