@@ -8,8 +8,13 @@ import { defineConfig } from "vite";
 
 const routeTreePath = path.resolve(import.meta.dirname, "src/routeTree.gen.js");
 
+let lastCleanContent = null;
+
 function stripTypeScriptFooter(code) {
-  return code.replace(/\n+import type \{[\s\S]*$/, "\n");
+  return code.replace(
+    /(?:\r?\n)+import type \{[\s\S]*declare module ['"]@tanstack\/[^'"]+['"][\s\S]*$/,
+    "\n",
+  );
 }
 
 async function readCleanRouteTree() {
@@ -38,7 +43,42 @@ async function cleanGeneratedRouteTreeFile() {
       // Ignore write races with dev server
     }
   }
+  lastCleanContent = res.cleaned;
   return res.cleaned;
+}
+
+// TanStack Start unconditionally appends `import type` / `declare module` to routeTree.gen.js even
+// when `disableTypes: true`. Wrap `tanstack:router-generator` so disk cleanup runs immediately
+// after generation and our clean rewrite does not re-trigger TanStack's own watcher loop.
+function wrapTanStackRouterGenerator(plugin) {
+  if (!plugin) return plugin;
+  if (Array.isArray(plugin)) return plugin.map(wrapTanStackRouterGenerator);
+  if (typeof plugin !== "object" || plugin.name !== "tanstack:router-generator") return plugin;
+
+  const origConfigResolved = plugin.configResolved;
+  const origWatchChange = plugin.watchChange;
+
+  return {
+    ...plugin,
+    async configResolved(...args) {
+      await origConfigResolved?.apply(this, args);
+      await cleanGeneratedRouteTreeFile();
+    },
+    async watchChange(id, meta) {
+      if (path.resolve(id) === routeTreePath && lastCleanContent !== null) {
+        try {
+          const current = await readFile(routeTreePath, "utf8");
+          if (current === lastCleanContent) {
+            return;
+          }
+        } catch {
+          // File missing or unreadable; allow TanStack Router to regenerate it.
+        }
+      }
+      await origWatchChange?.call(this, id, meta);
+      await cleanGeneratedRouteTreeFile();
+    },
+  };
 }
 
 const routeTreeJsLoadPlugin = {
@@ -47,7 +87,7 @@ const routeTreeJsLoadPlugin = {
   async load(id) {
     if (path.resolve(id) === routeTreePath) {
       const res = await readCleanRouteTree();
-      if (res) {
+      if (res && res.cleaned !== res.content) {
         return { code: res.cleaned, map: null };
       }
     }
@@ -55,8 +95,7 @@ const routeTreeJsLoadPlugin = {
   },
 };
 
-// Clean TanStack Start's TypeScript footer on disk during both `dev` and `build`
-// so pure-JS tooling (VS Code, Vitest, Vite's dep scanner) never sees `import type` in routeTree.gen.js.
+// Safety net during `build` and `dev` startup so disk copies remain valid JS.
 const routeTreeJsCleanPlugin = {
   name: "route-tree-js-clean",
   async configureServer() {
@@ -115,14 +154,16 @@ export default defineConfig(({ command }) => ({
   plugins: [
     routeTreeJsLoadPlugin,
     tailwindcss(),
-    tanstackStart({
-      // Redirect TanStack Start's bundled server entry to src/server.js (our SSR error wrapper).
-      server: { entry: "server" },
-      router: {
-        disableTypes: true,
-        generatedRouteTree: "routeTree.gen.js",
-      },
-    }),
+    wrapTanStackRouterGenerator(
+      tanstackStart({
+        // Redirect TanStack Start's bundled server entry to src/server.js (our SSR error wrapper).
+        server: { entry: "server" },
+        router: {
+          disableTypes: true,
+          generatedRouteTree: "routeTree.gen.js",
+        },
+      }),
+    ),
     routeTreeJsCleanPlugin,
     command === "build" && nitro(),
     viteReact(),
