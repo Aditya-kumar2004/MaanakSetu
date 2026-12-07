@@ -365,6 +365,22 @@ async function sendPasswordResetOtpEmail({ to, recipientName, otp, expiresMinute
   });
 }
 
+async function sendGrievanceOtpEmail({ to, recipientName, otp, expiresMinutes = 10 }) {
+  return sendOtpEmail({
+    to,
+    recipientName,
+    otp,
+    expiresMinutes,
+    subject: `${otp} is your MaanakSetu Grievance Verification OTP`,
+    title: "Grievance Email Verification OTP",
+    leadText: "Your One-Time Password (OTP) to verify your email for MaanakSetu grievance submission is:",
+    leadHtml:
+      "Use the One-Time Password (OTP) below to verify your email address and lodge your grievance on MaanakSetu:",
+    greetingFallback: "Citizen",
+    devTag: "Grievance OTP",
+  });
+}
+
 async function sendPasswordChangedEmail({ to, recipientName }) {
   const hasLogo = fs.existsSync(LOCKUP_LOGO_PATH);
   const safeName = escapeHtml(recipientName || "User");
@@ -411,25 +427,63 @@ async function sendPasswordChangedEmail({ to, recipientName }) {
   });
 }
 
-async function sendContactEmails({ fullName, email, mobile, subject, message, reference }) {
+async function sendInquiryPairEmails({
+  fullName,
+  email,
+  mobile,
+  topicLabel,
+  topicValue,
+  message,
+  reference,
+  extraFields = [],
+  userMailSubject,
+  userTitle,
+  userSubtitle,
+  userGreetingLead,
+  userSummaryHeading,
+  userFooterNote,
+  userClosingNote,
+  adminMailSubject,
+  adminTitle,
+  adminSubtitle,
+  adminIntro,
+  devTagPrefix,
+}) {
   const config = getSmtpConfig();
   const hasLogo = fs.existsSync(LOCKUP_LOGO_PATH);
   const safeName = escapeHtml(fullName);
   const safeEmail = escapeHtml(email);
   const safeMobile = escapeHtml(mobile || "Not provided");
-  const safeSubject = escapeHtml(subject);
+  const safeTopic = escapeHtml(topicValue);
   const safeReference = escapeHtml(reference);
   const safeMessageHtml = escapeHtml(message).replace(/\n/g, "<br />");
 
-  const userMailSubject = `Thank you for contacting MaanakSetu (Ref: ${reference})`;
+  const extraTextLines = extraFields.map((f) => `${f.label}: ${f.value}`);
+  const extraUserHtmlLines = extraFields
+    .map(
+      (f) =>
+        `<p style="margin: 0 0 4px;"><strong>${escapeHtml(f.label)}:</strong> ${escapeHtml(f.value)}</p>`,
+    )
+    .join("");
+  const extraAdminRows = extraFields
+    .map(
+      (f) => `
+        <tr>
+          <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">${escapeHtml(f.label)}</td>
+          <td style="border-bottom: 1px solid #e2e8f0;">${escapeHtml(f.value)}</td>
+        </tr>`,
+    )
+    .join("");
+
   const userMailText = [
     `Namaste ${fullName},`,
     "",
     "Warm greetings from MaanakSetu – Trust in Every Measurement!",
-    "Thank you for contacting us. We have received your message and our support team will respond shortly.",
+    userGreetingLead,
     "",
     `Reference ID: ${reference}`,
-    `Subject: ${subject}`,
+    `${topicLabel}: ${topicValue}`,
+    ...extraTextLines,
     `Your Message: ${message}`,
     "",
     "Warm regards,",
@@ -438,50 +492,50 @@ async function sendContactEmails({ fullName, email, mobile, subject, message, re
   ].join("\n");
 
   const userMailHtml = buildBrandedEmailHtml({
-    title: "Thank You for Contacting MaanakSetu",
-    subtitle: "Greetings & Enquiry Confirmation",
+    title: userTitle,
+    subtitle: userSubtitle,
     hasLogo,
     bodyHtml: `
       <p style="margin: 0 0 12px;">Namaste <strong>${safeName}</strong>,</p>
       <p style="margin: 0 0 14px;">
-        Warm greetings from <strong>MaanakSetu – Trust in Every Measurement</strong>! Thank you for writing to us. We sincerely appreciate your message and our Legal Metrology support team will review your request and get back to you shortly.
+        Warm greetings from <strong>MaanakSetu – Trust in Every Measurement</strong>! ${escapeHtml(userGreetingLead)}
       </p>
       <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #f58220; border-radius: 10px; padding: 14px 16px; margin: 0 0 16px;">
-        <p style="margin: 0 0 6px; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">Enquiry Summary</p>
+        <p style="margin: 0 0 6px; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">${escapeHtml(userSummaryHeading)}</p>
         <p style="margin: 0 0 4px;"><strong>Reference ID:</strong> <span style="font-family: monospace; color: #001c5c;">${safeReference}</span></p>
-        <p style="margin: 0 0 8px;"><strong>Subject:</strong> ${safeSubject}</p>
+        <p style="margin: 0 0 8px;"><strong>${escapeHtml(topicLabel)}:</strong> ${safeTopic}</p>
+        ${extraUserHtmlLines}
         <p style="margin: 0 0 4px;"><strong>Your Message:</strong></p>
         <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; color: #1e293b;">${safeMessageHtml}</div>
       </div>
       <p style="margin: 0; font-size: 13px; color: #475569;">
-        Please keep your reference ID <strong>${safeReference}</strong> handy for future follow-ups. Wishing you a great day!
+        ${userClosingNote}
       </p>
     `,
-    footerNote:
-      "Thank you for connecting with MaanakSetu | Department of Consumer Affairs (Legal Metrology Support Portal)",
+    footerNote: userFooterNote,
   });
 
   const adminRecipient = config.contactReceiver || "smtp-user@local.dev";
-  const adminMailSubject = `[MaanakSetu Contact] ${subject} (${reference})`;
   const adminMailText = [
-    "New Contact Us submission received on MaanakSetu Portal:",
+    adminIntro,
     "",
     `Reference ID: ${reference}`,
     `Full Name: ${fullName}`,
     `Email Address: ${email}`,
     `Mobile Number: ${mobile || "Not provided"}`,
-    `Subject: ${subject}`,
+    `${topicLabel}: ${topicValue}`,
+    ...extraTextLines,
     "",
     "Message:",
     message,
   ].join("\n");
 
   const adminMailHtml = buildBrandedEmailHtml({
-    title: "New Contact Enquiry Received",
-    subtitle: `Portal Support Inbox • Ref ${reference}`,
+    title: adminTitle,
+    subtitle: adminSubtitle,
     hasLogo,
     bodyHtml: `
-      <p style="margin: 0 0 14px;">A user has submitted a new enquiry through the MaanakSetu Contact Us page:</p>
+      <p style="margin: 0 0 14px;">${escapeHtml(adminIntro)}</p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="border-collapse: collapse; border: 1px solid #e2e8f0; margin: 0 0 16px; font-size: 13px;">
         <tr style="background: #f8fafc;">
           <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; width: 150px; color: #001c5c;">Reference ID</td>
@@ -499,9 +553,10 @@ async function sendContactEmails({ fullName, email, mobile, subject, message, re
           <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">Mobile Number</td>
           <td style="border-bottom: 1px solid #e2e8f0;">${safeMobile}</td>
         </tr>
+        ${extraAdminRows}
         <tr style="background: #f8fafc;">
-          <td style="font-weight: 700; color: #001c5c;">Subject</td>
-          <td>${safeSubject}</td>
+          <td style="font-weight: 700; color: #001c5c;">${escapeHtml(topicLabel)}</td>
+          <td>${safeTopic}</td>
         </tr>
       </table>
       <p style="margin: 0 0 6px; font-weight: 700; color: #001c5c;">Message:</p>
@@ -520,17 +575,17 @@ async function sendContactEmails({ fullName, email, mobile, subject, message, re
       subject: userMailSubject,
       text: userMailText,
       html: userMailHtml,
-      devTag: "Contact Greeting -> User",
+      devTag: `${devTagPrefix} Greeting -> User`,
     }),
     adminRecipient
       ? sendMailWithFallback({
-        to: adminRecipient,
-        replyTo: email,
-        subject: adminMailSubject,
-        text: adminMailText,
-        html: adminMailHtml,
-        devTag: "Contact Message -> SMTP_USER",
-      })
+          to: adminRecipient,
+          replyTo: email,
+          subject: adminMailSubject,
+          text: adminMailText,
+          html: adminMailHtml,
+          devTag: `${devTagPrefix} Message -> SMTP_USER`,
+        })
       : Promise.resolve({ mode: config.configured ? "smtp" : "dev-fallback", sent: false }),
   ]);
 
@@ -540,6 +595,69 @@ async function sendContactEmails({ fullName, email, mobile, subject, message, re
     adminEmailSent: Boolean(adminResult.sent),
     hasLogoAttachment: hasLogo,
   };
+}
+
+async function sendContactEmails({ fullName, email, mobile, subject, message, reference }) {
+  const safeReference = escapeHtml(reference);
+  return sendInquiryPairEmails({
+    fullName,
+    email,
+    mobile,
+    topicLabel: "Subject",
+    topicValue: subject,
+    message,
+    reference,
+    userMailSubject: `Thank you for contacting MaanakSetu (Ref: ${reference})`,
+    userTitle: "Thank You for Contacting MaanakSetu",
+    userSubtitle: "Greetings & Enquiry Confirmation",
+    userGreetingLead:
+      "Thank you for contacting us. We have received your message and our Legal Metrology support team will review your request and get back to you shortly.",
+    userSummaryHeading: "Enquiry Summary",
+    userFooterNote:
+      "Thank you for connecting with MaanakSetu | Department of Consumer Affairs (Legal Metrology Support Portal)",
+    userClosingNote: `Please keep your reference ID <strong>${safeReference}</strong> handy for future follow-ups. Wishing you a great day!`,
+    adminMailSubject: `[MaanakSetu Contact] ${subject} (${reference})`,
+    adminTitle: "New Contact Enquiry Received",
+    adminSubtitle: `Portal Support Inbox • Ref ${reference}`,
+    adminIntro: "A user has submitted a new enquiry through the MaanakSetu Contact Us page:",
+    devTagPrefix: "Contact",
+  });
+}
+
+async function sendGrievanceEmails({
+  fullName,
+  email,
+  mobile,
+  certificateId,
+  category,
+  message,
+  reference,
+}) {
+  const safeReference = escapeHtml(reference);
+  return sendInquiryPairEmails({
+    fullName,
+    email,
+    mobile,
+    topicLabel: "Category",
+    topicValue: category,
+    message,
+    reference,
+    extraFields: certificateId ? [{ label: "Certificate / Instrument ID", value: certificateId }] : [],
+    userMailSubject: `MaanakSetu Grievance Recorded (Ref: ${reference})`,
+    userTitle: "Grievance Recorded Successfully",
+    userSubtitle: "Grievance Redressal Confirmation",
+    userGreetingLead:
+      "Your grievance has been recorded in our system. Our Legal Metrology grievance redressal team will review your complaint according to our escalation SLA.",
+    userSummaryHeading: "Grievance Summary",
+    userFooterNote:
+      "MaanakSetu Grievance Redressal Desk | Department of Consumer Affairs (Legal Metrology Portal)",
+    userClosingNote: `Keep your reference ID <strong>${safeReference}</strong> handy to track resolution updates.`,
+    adminMailSubject: `[MaanakSetu Grievance] ${category} (${reference})`,
+    adminTitle: "New Grievance Submitted",
+    adminSubtitle: `Grievance Redressal Queue • Ref ${reference}`,
+    adminIntro: "A user has lodged a new grievance through the MaanakSetu Grievance Redressal page:",
+    devTagPrefix: "Grievance",
+  });
 }
 
 async function warmMailer() {
@@ -557,8 +675,10 @@ async function warmMailer() {
 module.exports = {
   sendRegistrationOtpEmail,
   sendPasswordResetOtpEmail,
+  sendGrievanceOtpEmail,
   sendPasswordChangedEmail,
   sendContactEmails,
+  sendGrievanceEmails,
   getSmtpConfig,
   warmMailer,
 };

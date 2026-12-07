@@ -114,7 +114,6 @@ describe("CaptchaField & 60s expiry", () => {
 
   it("expires captcha after 60s on LoginPage and requires refresh before login succeeds", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-07T16:30:00Z"));
 
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(

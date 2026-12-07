@@ -2,6 +2,7 @@ const { pool } = require("../config/db");
 const { contactSchema } = require("../validators/contactValidator");
 const { ensureContactTable } = require("../utils/contactTable");
 const { sendContactEmails, getSmtpConfig } = require("../utils/mailer");
+const { resolveLinkedUserId, fetchSupportRecords } = require("../utils/supportRecords");
 
 // POST /api/contact
 async function submitContact(req, res) {
@@ -33,11 +34,15 @@ async function submitContact(req, res) {
 
   try {
     await client.query("BEGIN");
+    const linkedUserId = await resolveLinkedUserId(client, {
+      reqUser: req.user,
+      emailLower,
+    });
     const insertResult = await client.query(
-      `INSERT INTO contact_messages (full_name, email, mobile, subject, message)
-      VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO contact_messages (user_id, full_name, email, mobile, subject, message)
+      VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id, created_at`,
-      [data.fullName, emailLower, data.mobile || null, data.subject, data.message],
+      [linkedUserId, data.fullName, emailLower, data.mobile || null, data.subject, data.message],
     );
     savedId = insertResult.rows[0].id;
     createdAt = insertResult.rows[0].created_at;
@@ -104,4 +109,26 @@ async function submitContact(req, res) {
   });
 }
 
-module.exports = { submitContact };
+// GET /api/contact (authenticated)
+async function listContactMessages(req, res) {
+  try {
+    await ensureContactTable();
+    const rows = await fetchSupportRecords({
+      table: "contact_messages",
+      extraSelectSql: "t.subject,",
+      reqUser: req.user,
+    });
+    return res.json({
+      success: true,
+      items: rows,
+    });
+  } catch (error) {
+    console.error("List contact messages error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not load contact messages.",
+    });
+  }
+}
+
+module.exports = { submitContact, listContactMessages };

@@ -7,7 +7,7 @@ const OTP_TABLE_SQL = `
     id BIGSERIAL PRIMARY KEY,
     email VARCHAR(255) NOT NULL,
     purpose VARCHAR(30) NOT NULL DEFAULT 'REGISTER'
-      CHECK (purpose IN ('REGISTER', 'RESET_PASSWORD')),
+      CHECK (purpose IN ('REGISTER', 'RESET_PASSWORD', 'GRIEVANCE')),
     otp_hash TEXT NOT NULL,
     verification_token TEXT,
     attempts SMALLINT NOT NULL DEFAULT 0,
@@ -17,6 +17,13 @@ const OTP_TABLE_SQL = `
     consumed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
+
+  ALTER TABLE otp_verifications
+    DROP CONSTRAINT IF EXISTS otp_verifications_purpose_check;
+
+  ALTER TABLE otp_verifications
+    ADD CONSTRAINT otp_verifications_purpose_check
+    CHECK (purpose IN ('REGISTER', 'RESET_PASSWORD', 'GRIEVANCE'));
 
   CREATE INDEX IF NOT EXISTS idx_otp_email_purpose_created
     ON otp_verifications (LOWER(email), purpose, created_at DESC);

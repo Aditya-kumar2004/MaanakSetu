@@ -6,6 +6,7 @@ const CONTACT_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS contact_messages (
     id BIGSERIAL PRIMARY KEY,
     reference_code VARCHAR(32) UNIQUE,
+    user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
     full_name VARCHAR(120) NOT NULL,
     email VARCHAR(255) NOT NULL,
     mobile VARCHAR(15),
@@ -16,8 +17,14 @@ const CONTACT_TABLE_SQL = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
 
+  ALTER TABLE contact_messages
+    ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
+
   CREATE INDEX IF NOT EXISTS idx_contact_messages_created
     ON contact_messages (created_at DESC);
+
+  CREATE INDEX IF NOT EXISTS idx_contact_messages_user_id
+    ON contact_messages (user_id);
 `;
 
 async function ensureContactTable() {

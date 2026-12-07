@@ -372,6 +372,10 @@ export const en = {
       formTitle: "Submit a Grievance",
       nameLabel: "Your Full Name",
       namePlaceholder: "e.g. Rajesh Kumar",
+      emailLabel: "Email Address",
+      emailPlaceholder: "Enter your email address",
+      mobileLabel: "Mobile Number (Optional)",
+      mobilePlaceholder: "10-digit mobile number",
       certLabel: "Certificate / Instrument ID (Optional)",
       certPlaceholder: "e.g. MS-2026-000123",
       categoryLabel: "Grievance Category",
@@ -386,10 +390,36 @@ export const en = {
       detailsPlaceholder:
         "Include shop/location details, instrument type, and summary of the issue...",
       submitBtn: "Submit Grievance",
-      validationError: "Please enter your name and at least 10 characters describing the issue.",
+      submittingBtn: "Submitting...",
+      validationError:
+        "Please enter your full name, a valid email address, and at least 10 characters describing the issue.",
+      mobileError: "Enter a valid 10-digit mobile number starting with 6–9.",
+      sendError: "Could not submit your grievance right now. Please try again.",
       recordedPrefix: "Grievance recorded under reference",
       refTitle: "Reference generated:",
-      refSub: "Demo submission recorded. For urgent support, use the Contact Helpdesk page.",
+      refSub:
+        "Your grievance has been saved in the portal database and a confirmation email has been sent to your email address.",
+      submitAnother: "Submit another grievance",
+      sendOtp: "Send OTP",
+      resendOtp: "Resend",
+      sendingOtp: "Sending...",
+      emailOtpLabel: "Email OTP Verification",
+      emailOtpPlaceholder: "6-digit OTP",
+      verifyOtp: "Verify OTP",
+      verifyingOtp: "Verifying...",
+      emailVerifiedBadge: "Verified",
+      accountVerifiedBadge: "Account Verified",
+      verifyEmailRequired:
+        "Please verify your email address with OTP before submitting a grievance.",
+      otpInvalidInput: "Enter the 6-digit OTP from your email.",
+      otpSentSuccess: "Please check your email ID — 6-digit OTP sent!",
+      otpSentNotice: "Please check your email ID for the 6-digit OTP.",
+      otpVerifiedSuccess: "Email verified! You can now submit your grievance.",
+      otpDevFallbackPrefix: "Dev preview OTP:",
+      securityNoteGuest:
+        "Guest submissions require a quick email OTP verification (rate-limited) to prevent fake or spam complaints.",
+      securityNoteAccount:
+        "Signed-in account email is automatically verified (rate-limited to prevent duplicate spam).",
       escalationTitle: "Escalation Timeline",
       levels: [
         {
@@ -472,6 +502,23 @@ export const en = {
       desc: "This page could not be found. Key information is available on the home page.",
       backHome: "Back to home",
     },
+  },
+
+  notFoundPage: {
+    badge: "Error 404 • Route Not Found",
+    heading: "404 — Page Not Found",
+    subtitle:
+      "The MaanakSetu portal page you requested could not be found. It may have been moved, removed, or the address may be incomplete.",
+    requestedPathLabel: "Requested URL:",
+    goHomeBtn: "Go to Home",
+    goBackBtn: "Go Back",
+    quickLinksTitle: "Popular MaanakSetu Services",
+    links: [
+      { label: "Verify Certificate", desc: "Check QR / certificate validity", to: "/info/verify" },
+      { label: "Portal Login", desc: "Business, Officer, GATC & Admin", to: "/login" },
+      { label: "Register Business", desc: "New instrument owner onboarding", to: "/register" },
+      { label: "Contact & Grievance", desc: "Support desk & complaints", to: "/contact" },
+    ],
   },
 
   noticesPage: {
@@ -761,7 +808,22 @@ export const en = {
 
   dashboard: {
     suffix: "Dashboard",
-    demoMsg: "You are signed in (demo). The full dashboard will be connected to the backend soon.",
+    demoMsg: "View contact enquiries and grievances saved in the PostgreSQL database.",
     signOut: "Sign out",
+    refreshBtn: "Refresh",
+    contactsTab: "Contact Messages",
+    grievancesTab: "Grievances",
+    allRecordsNote: "Showing all submitted records from the database.",
+    ownRecordsNote: "Showing records submitted by your account.",
+    emptyContacts: "No contact messages recorded yet.",
+    emptyGrievances: "No grievances recorded yet.",
+    loadError: "Could not load records from the server.",
+    guestBadge: "Visitor / Unlinked",
+    headers: {
+      refDate: "Reference & Date",
+      userInfo: "User Name & Details",
+      topic: "Subject / Category",
+      message: "Message",
+    },
   },
 };

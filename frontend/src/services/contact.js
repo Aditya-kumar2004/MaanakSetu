@@ -1,4 +1,4 @@
-import { postJson } from "@/lib/api";
+import { getJson, postJson } from "@/lib/api";
 
 export async function submitContactMessage(payload) {
   return postJson("/api/contact", {
@@ -8,4 +8,8 @@ export async function submitContactMessage(payload) {
     subject: payload.subject,
     message: payload.message,
   });
+}
+
+export async function fetchContactMessages() {
+  return getJson("/api/contact");
 }

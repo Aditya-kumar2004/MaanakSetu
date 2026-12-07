@@ -16,4 +16,17 @@ function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth };
+function optionalAuth(req, _res, next) {
+  const authHeader = req.headers.authorization || "";
+  if (authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7);
+    try {
+      req.user = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      // Ignore expired/invalid optional token on public submission endpoints
+    }
+  }
+  return next();
+}
+
+module.exports = { requireAuth, optionalAuth };

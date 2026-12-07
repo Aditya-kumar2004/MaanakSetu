@@ -16,7 +16,7 @@ import {
   Send,
   User,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSite } from "@/i18n/useSite";
+import { getStoredAuth } from "@/services/auth";
 import { submitContactMessage } from "@/services/contact";
 
 const contactSchema = z.object({
@@ -63,6 +64,8 @@ export function ContactPage() {
     handleSubmit,
     watch,
     reset,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(contactSchema),
@@ -74,6 +77,14 @@ export function ContactPage() {
       message: "",
     },
   });
+
+  useEffect(() => {
+    const { user } = getStoredAuth();
+    if (!user) return;
+    if (user.fullName && !getValues("fullName")) setValue("fullName", user.fullName);
+    if (user.email && !getValues("email")) setValue("email", user.email);
+    if (user.mobile && !getValues("mobile")) setValue("mobile", user.mobile);
+  }, [getValues, setValue]);
 
   const messageText = watch("message") || "";
 

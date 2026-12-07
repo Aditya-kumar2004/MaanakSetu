@@ -1,8 +1,10 @@
 const express = require("express");
-const { submitContact } = require("../controllers/contactController");
+const { submitContact, listContactMessages } = require("../controllers/contactController");
+const { requireAuth, optionalAuth } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-router.post("/", submitContact);
+router.post("/", optionalAuth, submitContact);
+router.get("/", requireAuth, listContactMessages);
 
 module.exports = router;

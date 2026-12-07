@@ -4,6 +4,9 @@ const dotenv = require("dotenv");
 const { testConnection } = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const contactRoutes = require("./routes/contactRoutes");
+const grievanceRoutes = require("./routes/grievanceRoutes");
+const { ensureContactTable } = require("./utils/contactTable");
+const { ensureGrievanceTable } = require("./utils/grievanceTable");
 const { warmMailer } = require("./utils/mailer");
 
 dotenv.config();
@@ -34,6 +37,7 @@ app.get("/", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/contact", contactRoutes);
+app.use("/api/grievances", grievanceRoutes);
 
 // Start server after database connection
 const startServer = async () => {
@@ -43,6 +47,7 @@ const startServer = async () => {
     }
 
     await testConnection();
+    await Promise.all([ensureContactTable(), ensureGrievanceTable()]);
 
     const PORT = process.env.PORT || 5000;
 
