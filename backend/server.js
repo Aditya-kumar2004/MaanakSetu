@@ -5,6 +5,8 @@ const { testConnection } = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const contactRoutes = require("./routes/contactRoutes");
 const grievanceRoutes = require("./routes/grievanceRoutes");
+const { ensureCoreTables } = require("./utils/coreTables");
+const { ensureOtpTable } = require("./utils/otpTable");
 const { ensureContactTable } = require("./utils/contactTable");
 const { ensureGrievanceTable } = require("./utils/grievanceTable");
 const { warmMailer } = require("./utils/mailer");
@@ -47,7 +49,8 @@ const startServer = async () => {
     }
 
     await testConnection();
-    await Promise.all([ensureContactTable(), ensureGrievanceTable()]);
+    await ensureCoreTables();
+    await Promise.all([ensureOtpTable(), ensureContactTable(), ensureGrievanceTable()]);
 
     const PORT = process.env.PORT || 5000;
 

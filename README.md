@@ -112,7 +112,7 @@
 Project/
 ├── backend/
 │   ├── config/
-│   │   └── db.js                      # PostgreSQL Pool & connectivity check
+│   │   └── db.js                      # PostgreSQL Pool, connectivity check & fresh DB auto-create
 │   ├── controllers/
 │   │   ├── authController.js          # OTP send/verify, business register, login, forgot-password reset, getMe
 │   │   ├── contactController.js       # Contact persistence, listing & non-blocking branded mail dispatch
@@ -124,12 +124,14 @@ Project/
 │   │   ├── contactRoutes.js           # /api/contact routes
 │   │   └── grievanceRoutes.js         # /api/grievances/* routes
 │   ├── sql/
-│   │   ├── add_user_role_name.sql     # users.role_name column + BEFORE INSERT/UPDATE sync trigger
+│   │   ├── add_user_role_name.sql     # Migration: users.role_name column + sync trigger
 │   │   ├── contact_messages.sql       # Contact submissions DDL
+│   │   ├── core_schema.sql            # Core DDL (roles, users, businesses, triggers & seed roles)
 │   │   ├── grievances.sql             # Grievances DDL (status, verification_method, indexes)
 │   │   └── otp_verifications.sql      # Email OTP verifications DDL (REGISTER, RESET_PASSWORD, GRIEVANCE)
 │   ├── utils/
 │   │   ├── contactTable.js            # Idempotent contact_messages table setup
+│   │   ├── coreTables.js              # Idempotent roles, users & businesses startup setup
 │   │   ├── grievanceTable.js          # Idempotent grievances table setup
 │   │   ├── mailer.js                  # Pooled Nodemailer SMTP, startup warmup & branded HTML templates
 │   │   ├── otpService.js              # Shared OTP issue, bcrypt verify & FOR UPDATE token consumption
@@ -204,7 +206,7 @@ Base URL: `http://localhost:5000`
 ### Prerequisites
 
 - **Node.js** (v20+ recommended) &amp; **npm**
-- **PostgreSQL 18** running locally with database `maanaksetu` (tables `roles`, `users`, `businesses` initialized)
+- **PostgreSQL 18** running locally (backend automatically creates database `maanaksetu` if permitted and initializes all 6 tables, triggers, indexes, and default roles on startup; standalone DDL scripts are also in [backend/sql/](./backend/sql/))
 - Gmail account with **2-Step Verification** &amp; a 16-character **Google App Password** (or any SMTP relay) for live email delivery
 
 ### 1. Configure Backend Environment
