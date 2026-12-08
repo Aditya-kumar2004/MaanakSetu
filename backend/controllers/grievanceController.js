@@ -10,7 +10,12 @@ const {
   verifyActiveOtp,
   consumeVerificationToken,
 } = require("../utils/otpService");
-const { resolveLinkedUserId, fetchSupportRecords } = require("../utils/supportRecords");
+const {
+  GRIEVANCE_STATUSES,
+  parseSupportQuery,
+  resolveLinkedUserId,
+  fetchSupportRecords,
+} = require("../utils/supportRecords");
 
 const OTP_PURPOSE_GRIEVANCE = "GRIEVANCE";
 const GRIEVANCE_COOLDOWN_SECONDS = 60;
@@ -288,18 +293,32 @@ async function submitGrievance(req, res) {
   });
 }
 
-// GET /api/grievances (authenticated)
+// GET /api/grievances (authenticated, paginated + searchable + status filter)
 async function listGrievances(req, res) {
+  const query = parseSupportQuery(req.query, { allowedStatuses: GRIEVANCE_STATUSES });
+  if (!query.ok) {
+    return res.status(query.statusCode).json({
+      success: false,
+      message: query.message,
+    });
+  }
+
   try {
     await ensureGrievanceTable();
-    const rows = await fetchSupportRecords({
+    const result = await fetchSupportRecords({
       table: "grievances",
       extraSelectSql: "t.certificate_id, t.category, t.status, t.verification_method,",
+      searchColumns: ["t.category", "t.certificate_id", "t.status"],
       reqUser: req.user,
+      page: query.page,
+      limit: query.limit,
+      search: query.search,
+      status: query.status,
     });
     return res.json({
       success: true,
-      items: rows,
+      items: result.items,
+      pagination: result.pagination,
     });
   } catch (error) {
     console.error("List grievances error:", error);

@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 ALTER TABLE contact_messages
   ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
 
-CREATE INDEX IF NOT EXISTS idx_contact_messages_created
-  ON contact_messages (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_contact_messages_created_id
+  ON contact_messages (created_at DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_contact_messages_user_id
   ON contact_messages (user_id);

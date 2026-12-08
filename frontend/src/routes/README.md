@@ -50,7 +50,7 @@ All frontend API requests go through `postJson(path, body)` and `getJson(path)` 
    - **What it does:** Validates contact form fields, links the submission to an existing `users.id` if matched, saves the message in `contact_messages` (`MSC-2026-XXXXXX`), and sends confirmation/admin emails in the background.
 
 8. **`GET /api/contact`** (`backend/routes/contactRoutes.js` -> `requireAuth` + `listContactMessages`)
-   - **What it does:** Protected route that returns contact submissions joined with user/business details (`ADMIN` and `OFFICER` see all records; other users see only their own).
+   - **What it does:** Protected route supporting `?page=1&limit=20&search=...` that returns paginated contact submissions (`items` + `pagination`) joined with user/business details (`ADMIN` and `OFFICER` see all records; other users see only their own).
 
 9. **`POST /api/auth/forgot-password/send-otp`** (`backend/routes/authRoutes.js` -> `sendForgotPasswordOtp`)
    - **What it does:** Checks that the email exists in `users` (and is not `SUSPENDED`), enforces a 45-second cooldown, saves a 6-digit `RESET_PASSWORD` OTP (valid for 10 minutes) in `otp_verifications`, and sends the OTP email in the background. It does **not** change the password yet.
@@ -68,7 +68,7 @@ All frontend API requests go through `postJson(path, body)` and `getJson(path)` 
     - **What it does:** Enforces a `60s` cooldown and `5/hour` cap per email, checks either matching signed-in account (`ACCOUNT`) or single-use OTP token (`EMAIL_OTP`), inserts into `grievances` (`GRV-2026-XXXXXX`), and sends user/admin emails in the background.
 
 14. **`GET /api/grievances`** (`backend/routes/grievanceRoutes.js` -> `requireAuth` + `listGrievances`)
-    - **What it does:** Protected route that returns grievances joined with user/business details (`ADMIN` and `OFFICER` see all records; other users see only their own).
+    - **What it does:** Protected route supporting `?page=1&limit=20&search=...&status=...` that returns paginated grievances (`items` + `pagination`) joined with user/business details (`ADMIN` and `OFFICER` see all records; other users see only their own).
 
 ### Frontend API Calls (`frontend/src/`)
 

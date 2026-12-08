@@ -10,6 +10,6 @@ export async function submitContactMessage(payload) {
   });
 }
 
-export async function fetchContactMessages() {
-  return getJson("/api/contact");
+export async function fetchContactMessages({ page = 1, limit = 20, search = "" } = {}) {
+  return getJson("/api/contact", { page, limit, search });
 }

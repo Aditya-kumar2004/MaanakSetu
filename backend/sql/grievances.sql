@@ -21,8 +21,11 @@ CREATE TABLE IF NOT EXISTS grievances (
 ALTER TABLE grievances
   ADD COLUMN IF NOT EXISTS verification_method VARCHAR(20) NOT NULL DEFAULT 'EMAIL_OTP';
 
-CREATE INDEX IF NOT EXISTS idx_grievances_created
-  ON grievances (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_grievances_created_id
+  ON grievances (created_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_grievances_status_created
+  ON grievances (status, created_at DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_grievances_user_id
   ON grievances (user_id);

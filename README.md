@@ -83,7 +83,7 @@
   - Guest grievance submitters must verify their email via `GRIEVANCE` Email OTP (`POST /api/grievances/send-otp` &amp; `POST /api/grievances/verify-otp`) consumed atomically inside the submission transaction, while matching signed-in accounts verify directly (`ACCOUNT`).
   - Dispatches branded HTML emails asynchronously via a pooled, startup-warmed `nodemailer` transport ([mailer.js](./backend/utils/mailer.js)) with inline `cid:` Ministry &amp; MaanakSetu logo artwork (confirmation to user + support notification to `SMTP_USER` with `replyTo`).
 - [x] **Role-Scoped Dashboard Records (`/dashboard/$role`) &amp; Custom 404 Page**
-  - Connected [dashboard.$role.jsx](./frontend/src/routes/dashboard.$role.jsx) to live `GET /api/contact` and `GET /api/grievances` endpoints ([supportRecords.js](./backend/utils/supportRecords.js)): `ADMIN` and `OFFICER` view all submissions joined with user/business details, while regular users view their own.
+  - Connected [dashboard.$role.jsx](./frontend/src/routes/dashboard.$role.jsx) to live paginated `GET /api/contact` and `GET /api/grievances` endpoints ([supportRecords.js](./backend/utils/supportRecords.js)) with server-side pagination (`?page=1&amp;limit=20`), search, grievance status filters, and composite PostgreSQL indexes: `ADMIN` and `OFFICER` view all submissions joined with user/business details, while regular users view their own.
   - Added branded MaanakSetu 404 Not Found page ([NotFoundPage.jsx](./frontend/src/components/common/NotFoundPage.jsx)) wired via `notFoundComponent` in [\_\_root.jsx](./frontend/src/routes/__root.jsx), plus pure-JS `routeTree.gen.js` cleanup hooks in [vite.config.js](./frontend/vite.config.js).
 
 ### Planned Next Phases
@@ -193,11 +193,11 @@ Base URL: `http://localhost:5000`
 | `POST` | `/api/auth/forgot-password/reset` | Public | Verifies `RESET_PASSWORD` OTP, updates `users.password_hash` &amp; `updated_at` in PostgreSQL, emails confirmation |
 | `GET` | `/api/auth/me` | Bearer JWT | Returns authenticated user profile &amp; business details |
 | `POST` | `/api/contact` | Public / Optional JWT | Saves enquiry (`MSC-2026-xxxxxx`), links user if matched, emails confirmation + portal notification |
-| `GET` | `/api/contact` | Bearer JWT | Lists contact messages (`ADMIN`/`OFFICER` see all; others see their own) |
+| `GET` | `/api/contact` | Bearer JWT | Paginated (`?page=&amp;limit=&amp;search=`) contact list (`ADMIN`/`OFFICER` see all; others see their own) |
 | `POST` | `/api/grievances/send-otp` | Public / Optional JWT | Sends a 6-digit `GRIEVANCE` Email OTP (`45s` cooldown, `10m` expiry) for guest submissions |
 | `POST` | `/api/grievances/verify-otp` | Public / Optional JWT | Verifies the 6-digit `GRIEVANCE` OTP and returns a single-use `verificationToken` |
 | `POST` | `/api/grievances` | Public / Optional JWT | Rate-limited (`60s` cooldown, `5/hr`), enforces guest OTP or verified account, saves `GRV-2026-xxxxxx` |
-| `GET` | `/api/grievances` | Bearer JWT | Lists grievances (`ADMIN`/`OFFICER` see all; others see their own) |
+| `GET` | `/api/grievances` | Bearer JWT | Paginated (`?page=&amp;limit=&amp;search=&amp;status=`) grievances (`ADMIN`/`OFFICER` see all; others see their own) |
 
 ---
 

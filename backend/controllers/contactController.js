@@ -2,7 +2,11 @@ const { pool } = require("../config/db");
 const { contactSchema } = require("../validators/contactValidator");
 const { ensureContactTable } = require("../utils/contactTable");
 const { sendContactEmails, getSmtpConfig } = require("../utils/mailer");
-const { resolveLinkedUserId, fetchSupportRecords } = require("../utils/supportRecords");
+const {
+  parseSupportQuery,
+  resolveLinkedUserId,
+  fetchSupportRecords,
+} = require("../utils/supportRecords");
 
 // POST /api/contact
 async function submitContact(req, res) {
@@ -109,18 +113,24 @@ async function submitContact(req, res) {
   });
 }
 
-// GET /api/contact (authenticated)
+// GET /api/contact (authenticated, paginated + searchable)
 async function listContactMessages(req, res) {
+  const query = parseSupportQuery(req.query);
   try {
     await ensureContactTable();
-    const rows = await fetchSupportRecords({
+    const result = await fetchSupportRecords({
       table: "contact_messages",
       extraSelectSql: "t.subject,",
+      searchColumns: ["t.subject"],
       reqUser: req.user,
+      page: query.page,
+      limit: query.limit,
+      search: query.search,
     });
     return res.json({
       success: true,
-      items: rows,
+      items: result.items,
+      pagination: result.pagination,
     });
   } catch (error) {
     console.error("List contact messages error:", error);

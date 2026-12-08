@@ -26,6 +26,11 @@ export async function submitGrievance(payload) {
   });
 }
 
-export async function fetchGrievances() {
-  return getJson("/api/grievances");
+export async function fetchGrievances({ page = 1, limit = 20, search = "", status = "" } = {}) {
+  return getJson("/api/grievances", {
+    page,
+    limit,
+    search,
+    status: status && status !== "ALL" ? status : "",
+  });
 }

@@ -282,4 +282,133 @@ describe("GrievancePage OTP protection & Dashboard records tables", () => {
       expect(screen.getByText("Scale showing 100g less than standard weight.")).toBeInTheDocument();
     });
   });
+
+  it("requests paginated pages, search, and grievance status filters from the backend", async () => {
+    window.localStorage.setItem("maanaksetu-token", "test-jwt");
+    window.localStorage.setItem(
+      "maanaksetu-user",
+      JSON.stringify({
+        id: 1,
+        fullName: "Admin User",
+        email: "admin@maanaksetu.in",
+        role: "admin",
+      }),
+    );
+
+    const requestedUrls = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const urlStr = String(url);
+      requestedUrls.push(urlStr);
+      const parsed = new URL(urlStr);
+
+      if (parsed.pathname === "/api/contact") {
+        const page = Number(parsed.searchParams.get("page") || "1");
+        return new Response(
+          JSON.stringify({
+            success: true,
+            items: [
+              {
+                id: page,
+                reference_code: page === 2 ? "MSC-2026-000021" : "MSC-2026-000001",
+                full_name: page === 2 ? "Page Two User" : "Page One User",
+                email: "user@example.com",
+                subject: "General Inquiry",
+                message: "Query details",
+                created_at: "2026-12-08T07:00:00.000Z",
+              },
+            ],
+            pagination: {
+              page,
+              limit: 20,
+              total: 25,
+              totalPages: 2,
+              hasNextPage: page < 2,
+              hasPrevPage: page > 1,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (parsed.pathname === "/api/grievances") {
+        const statusFilter = parsed.searchParams.get("status") || "";
+        const search = parsed.searchParams.get("search") || "";
+        return new Response(
+          JSON.stringify({
+            success: true,
+            items:
+              statusFilter === "RESOLVED" || search === "Patna"
+                ? [
+                    {
+                      id: 9,
+                      reference_code: "GRV-2026-000009",
+                      full_name: "Ravi Patna",
+                      email: "ravi@example.com",
+                      category: "Calibration Delay",
+                      status: "RESOLVED",
+                      verification_method: "ACCOUNT",
+                      message: "Patna test centre update.",
+                      created_at: "2026-12-08T07:05:00.000Z",
+                    },
+                  ]
+                : [],
+            pagination: {
+              page: 1,
+              limit: 20,
+              total: statusFilter === "RESOLVED" || search === "Patna" ? 1 : 0,
+              totalPages: 1,
+              hasNextPage: false,
+              hasPrevPage: false,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      return new Response("{}", { status: 404 });
+    });
+
+    const Dashboard = DashboardRoute.options.component;
+    const router = renderWithRouter("/dashboard/$role", Dashboard);
+    router.history.replace("/dashboard/admin");
+    await router.load();
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("MSC-2026-000001")).toBeInTheDocument();
+      expect(screen.getByText("Showing 1-20 of 25")).toBeInTheDocument();
+      expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Next/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("MSC-2026-000021")).toBeInTheDocument();
+      expect(screen.getByText("Showing 21-25 of 25")).toBeInTheDocument();
+      expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    });
+    expect(requestedUrls.some((u) => u.includes("/api/contact?page=2&limit=20"))).toBe(true);
+
+    // Switch to Grievances and apply status + search filter
+    fireEvent.click(screen.getByRole("button", { name: /Grievances \(0\)/i }));
+    fireEvent.change(screen.getByLabelText(/^Status$/i), { target: { value: "RESOLVED" } });
+
+    await waitFor(() => {
+      expect(screen.getByText("GRV-2026-000009")).toBeInTheDocument();
+    });
+    expect(
+      requestedUrls.some((u) => u.includes("/api/grievances?page=1&limit=20&status=RESOLVED")),
+    ).toBe(true);
+
+    fireEvent.change(screen.getByLabelText(/Search records/i), { target: { value: "Patna" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(
+        requestedUrls.some((u) =>
+          u.includes("/api/grievances?page=1&limit=20&search=Patna&status=RESOLVED"),
+        ),
+      ).toBe(true);
+    });
+  });
 });

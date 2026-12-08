@@ -26,8 +26,19 @@ export async function postJson(path, body) {
   return data;
 }
 
-export async function getJson(path) {
-  const res = await fetch(`${API_BASE}${path}`, {
+export async function getJson(path, params) {
+  const query = new URLSearchParams();
+  if (params && typeof params === "object") {
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && String(value).trim() !== "") {
+        query.set(key, String(value).trim());
+      }
+    }
+  }
+  const qs = query.toString();
+  const url = qs ? `${API_BASE}${path}?${qs}` : `${API_BASE}${path}`;
+
+  const res = await fetch(url, {
     method: "GET",
     headers: {
       ...getAuthHeaders(),
