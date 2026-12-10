@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BarChart3, Bell, Loader2, Lock, LogIn, MonitorCheck, QrCode, User } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import { AuthFeatureStrip } from "@/components/layout/AuthFeatureStrip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useSite } from "@/i18n/useSite";
-import { login } from "@/services/auth";
+import { getPostLoginRoute, getStoredAuth, login } from "@/services/auth";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -62,6 +62,14 @@ function createLoginSchema(captchaValidatorRef) {
 function LoginPage() {
   const { t } = useSite();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const auth = getStoredAuth();
+    if (auth.token && auth.user) {
+      navigate({ ...getPostLoginRoute(auth.user), replace: true });
+    }
+  }, [navigate]);
+
   const captchaValidatorRef = useRef(() => ({
     valid: false,
     message: "Enter the characters shown",
@@ -87,7 +95,7 @@ function LoginPage() {
         password: formData.password,
       });
       toast.success(res.message || "Login successful.");
-      navigate({ to: "/dashboard/$role", params: { role: res.user.role } });
+      navigate(getPostLoginRoute(res.user));
     } catch (err) {
       toast.error(err.message || "Invalid login credentials.");
     }

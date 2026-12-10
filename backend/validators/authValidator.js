@@ -98,11 +98,66 @@ const loginSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password"),
+  newPassword: strongPasswordSchema,
+});
+
+const DATA_IMAGE_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+const avatarUrlSchema = z
+  .string()
+  .trim()
+  .max(400000, "Profile photo must be under 300 KB after compression")
+  .refine(
+    (val) => val === "" || DATA_IMAGE_REGEX.test(val),
+    "Upload a valid PNG, JPEG, or WebP image",
+  );
+
+const adminSettingsSchema = z
+  .object({
+    defaultPageSize: z.union([z.literal(10), z.literal(20), z.literal(50)]).optional(),
+    defaultLandingRoute: z
+      .enum(["/admin", "/admin/users", "/admin/grievances", "/admin/contact-messages"])
+      .optional(),
+    grievanceSlaDays: z.number().int().min(1).max(60).optional(),
+    sidebarCollapsedDefault: z.boolean().optional(),
+    emailReplySignature: z.string().trim().max(240).optional(),
+    includeDesignationInReplies: z.boolean().optional(),
+    showVerifiedBadges: z.boolean().optional(),
+    preferredLanguage: z.enum(["en", "hi"]).optional(),
+  })
+  .strict();
+
+const updateProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(3, "Full name must be at least 3 characters").max(120).optional(),
+    mobile: z
+      .string()
+      .trim()
+      .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number")
+      .optional(),
+    designation: z.string().trim().min(2, "Enter designation").max(120).optional(),
+    department: z.string().trim().min(2, "Enter department").max(120).optional(),
+    state: z.string().trim().min(2, "Enter state").max(80).optional(),
+    district: z.string().trim().min(2, "Enter district").max(80).optional(),
+    avatarUrl: z.union([avatarUrlSchema, z.null()]).optional(),
+    adminSettings: adminSettingsSchema.optional(),
+  })
+  .refine(
+    (vals) => Object.values(vals).some((v) => v !== undefined),
+    "Provide at least one field to update",
+  );
+
 module.exports = {
+  passwordStrength,
+  strongPasswordSchema,
   registerSchema,
   loginSchema,
   sendEmailOtpSchema,
   verifyEmailOtpSchema,
   forgotPasswordSendOtpSchema,
   forgotPasswordResetSchema,
+  changePasswordSchema,
+  updateProfileSchema,
 };

@@ -10,6 +10,18 @@ function escapeLikePattern(value) {
   return value.replace(/[\\%_]/g, "\\$&");
 }
 
+function buildPagination(total, page, limit) {
+  const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
+  return {
+    page,
+    limit,
+    total,
+    totalPages,
+    hasNextPage: page < totalPages,
+    hasPrevPage: page > 1,
+  };
+}
+
 /**
  * Parse and clamp pagination, search, and optional status filters from Express query params.
  */
@@ -68,6 +80,9 @@ async function resolveLinkedUserId(dbClient, { reqUser, emailLower }) {
 async function fetchSupportRecords({
   table,
   extraSelectSql,
+  extraJoinSql = "",
+  extraFilters = null,
+  orderBySql = "t.created_at DESC, t.id DESC",
   searchColumns = [],
   reqUser,
   page = DEFAULT_PAGE,
@@ -111,13 +126,21 @@ async function fetchSupportRecords({
     );
   }
 
+  if (typeof extraFilters === "function") {
+    const customClauses = extraFilters(params);
+    if (Array.isArray(customClauses)) {
+      conditions.push(...customClauses.filter(Boolean));
+    }
+  }
+
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const offset = (page - 1) * limit;
   const limitParam = `$${params.length + 1}`;
   const offsetParam = `$${params.length + 2}`;
+  const countJoinSql = extraJoinSql ? `LEFT JOIN users u ON u.id = t.user_id ${extraJoinSql}` : "";
 
   const [countResult, dataResult] = await Promise.all([
-    pool.query(`SELECT COUNT(*)::int AS total FROM ${table} t ${whereClause}`, params),
+    pool.query(`SELECT COUNT(*)::int AS total FROM ${table} t ${countJoinSql} ${whereClause}`, params),
     pool.query(
       `SELECT
         t.id,
@@ -141,26 +164,19 @@ async function fetchSupportRecords({
       FROM ${table} t
       LEFT JOIN users u ON u.id = t.user_id
       LEFT JOIN businesses b ON b.user_id = u.id
+      ${extraJoinSql}
       ${whereClause}
-      ORDER BY t.created_at DESC, t.id DESC
+      ORDER BY ${orderBySql}
       LIMIT ${limitParam} OFFSET ${offsetParam}`,
       [...params, limit, offset],
     ),
   ]);
 
   const total = countResult.rows[0]?.total ?? 0;
-  const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
 
   return {
     items: dataResult.rows,
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages,
-      hasNextPage: page < totalPages,
-      hasPrevPage: page > 1,
-    },
+    pagination: buildPagination(total, page, limit),
   };
 }
 
@@ -169,6 +185,8 @@ module.exports = {
   DEFAULT_LIMIT,
   MAX_LIMIT,
   GRIEVANCE_STATUSES,
+  escapeLikePattern,
+  buildPagination,
   parseSupportQuery,
   resolveLinkedUserId,
   fetchSupportRecords,

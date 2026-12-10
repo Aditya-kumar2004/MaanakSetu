@@ -6,7 +6,6 @@ import {
   ChevronRight,
   LayoutDashboard,
   Loader2,
-  LogOut,
   Mail,
   MessageSquareText,
   Phone,
@@ -254,6 +253,11 @@ function Dashboard() {
         }
       } catch (err) {
         if (seq !== requestSeqRef.current[tab]) return;
+        if (err?.status === 401) {
+          logout();
+          navigate({ to: "/login" });
+          return;
+        }
         setLoadError(err?.message || t.dashboard.loadError);
       } finally {
         if (!silent && seq === requestSeqRef.current[tab]) {
@@ -261,7 +265,7 @@ function Dashboard() {
         }
       }
     },
-    [t.dashboard.loadError],
+    [navigate, t.dashboard.loadError],
   );
 
   const loadBothTabs = useCallback(async () => {
@@ -282,16 +286,28 @@ function Dashboard() {
         setGrievancesState(normalizePagedResponse(grievanceRes, grievances.page, grievances.limit));
       }
     } catch (err) {
+      if (err?.status === 401) {
+        logout();
+        navigate({ to: "/login" });
+        return;
+      }
       setLoadError(err?.message || t.dashboard.loadError);
     } finally {
       setLoading(false);
     }
-  }, [t.dashboard.loadError]);
+  }, [navigate, t.dashboard.loadError]);
 
   useEffect(() => {
     const auth = getStoredAuth();
     if (!auth.token || !auth.user) {
       navigate({ to: "/login" });
+      return;
+    }
+    if (role === "admin" || auth.user.role === "admin") {
+      navigate({
+        to: auth.user.mustChangePassword ? "/admin/profile" : "/admin",
+        replace: true,
+      });
       return;
     }
     if (auth.user.role && auth.user.role !== role) {
@@ -395,24 +411,23 @@ function Dashboard() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
             {t.dashboard.refreshBtn}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              logout();
-              navigate({ to: "/login" });
-            }}
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden />
-            {t.dashboard.signOut}
-          </Button>
         </div>
       </div>
 
+      {role === "controller" && (
+        <div className="mt-6 rounded-2xl border border-[#1F2A6B]/15 border-l-4 border-l-[#F28C28] bg-[#EEF5FF]/60 p-5 shadow-2xs">
+          <h2 className="text-base font-bold text-[#1F2A6B]">
+            {t.dashboard.controllerPlaceholderTitle}
+          </h2>
+          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+            {t.dashboard.controllerPlaceholderDesc}
+          </p>
+        </div>
+      )}
+
       <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="sm"
@@ -447,7 +462,7 @@ function Dashboard() {
           onSubmit={handleSearchSubmit}
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3"
         >
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative w-full min-w-0 sm:min-w-[220px] sm:flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden

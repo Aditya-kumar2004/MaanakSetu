@@ -1,47 +1,18 @@
-const express = require("express");
-const cors = require("cors");
 const dotenv = require("dotenv");
 const { testConnection } = require("./config/db");
-const authRoutes = require("./routes/authRoutes");
-const contactRoutes = require("./routes/contactRoutes");
-const grievanceRoutes = require("./routes/grievanceRoutes");
 const { ensureCoreTables } = require("./utils/coreTables");
 const { ensureOtpTable } = require("./utils/otpTable");
 const { ensureContactTable } = require("./utils/contactTable");
 const { ensureGrievanceTable } = require("./utils/grievanceTable");
+const { ensureAdminTables } = require("./utils/adminTables");
 const { warmMailer } = require("./utils/mailer");
+const { createApp } = require("./app");
 
 dotenv.config();
 
-const app = express();
+const app = createApp();
 
-// Middleware
-const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:8080")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
-
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-  }),
-);
-app.use(express.json());
-
-// Routes
-app.get("/", (req, res) => {
-  res.json({
-    success: true,
-    message: "MaanakSetu Backend is Running!",
-  });
-});
-
-app.use("/api/auth", authRoutes);
-app.use("/api/contact", contactRoutes);
-app.use("/api/grievances", grievanceRoutes);
-
-// Start server after database connection
+// Start server after database connection & schema initialization
 const startServer = async () => {
   try {
     if (!process.env.JWT_SECRET) {
@@ -51,6 +22,7 @@ const startServer = async () => {
     await testConnection();
     await ensureCoreTables();
     await Promise.all([ensureOtpTable(), ensureContactTable(), ensureGrievanceTable()]);
+    await ensureAdminTables();
 
     const PORT = process.env.PORT || 5000;
 
@@ -67,4 +39,8 @@ const startServer = async () => {
   }
 };
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, startServer };

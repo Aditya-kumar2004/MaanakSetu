@@ -25,13 +25,15 @@ import {
   UserCog,
   UserPlus,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Reveal, SectionHeading } from "@/components/common/Reveal";
 import { FaqSection } from "@/components/sections/FaqSection";
 import { QrSecuritySection } from "@/components/sections/QrSecuritySection";
-import { downloads, notices, stats } from "@/data/mock";
+import { downloads, stats } from "@/data/mock";
 import { useSite } from "@/i18n/useSite";
+import { fetchPublicNotices } from "@/services/notices";
 
 export function About() {
   const { t } = useSite();
@@ -378,13 +380,32 @@ export function Stats() {
   );
 }
 
+function formatNoticeBadgeDate(iso) {
+  if (!iso) return { day: "--", month: "---" };
+  try {
+    const d = new Date(iso);
+    const day = d.toLocaleDateString("en-IN", { day: "2-digit" });
+    const month = d.toLocaleDateString("en-IN", { month: "short" });
+    return { day, month };
+  } catch {
+    return { day: "--", month: "---" };
+  }
+}
+
 export function NoticesDownloads() {
   const { t } = useSite();
+  const noticesQuery = useQuery({
+    queryKey: ["public-notices", "home"],
+    queryFn: () => fetchPublicNotices({ page: 1, limit: 5 }),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+  const liveNotices = noticesQuery.data?.items || [];
 
   return (
     <section id="notices" className="py-12">
       <Reveal className="mx-auto grid w-full gap-6 px-4 sm:px-6 lg:grid-cols-2 lg:px-10">
-        {/* Left Card: Latest Notices */}
+        {/* Left Card: Latest Published Notices */}
         <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_8px_24px_rgba(8,43,112,0.06)]">
           <div className="h-1 w-full bg-[#F58220]" aria-hidden />
           <div className="p-5 sm:p-6">
@@ -403,50 +424,75 @@ export function NoticesDownloads() {
               </Link>
             </div>
 
-            <ul className="divide-y divide-slate-100">
-              {notices.map((n, idx) => {
-                const [day, month] = n.date.split(" ");
-                const title = t.noticesSection.items[idx] ?? n.title;
-                return (
-                  <li key={n.title}>
-                    <Link
-                      to="/info/$page"
-                      params={{ page: "notices" }}
-                      className="group flex items-center gap-3.5 py-3 transition-colors hover:bg-[#EEF5FF]/40"
-                    >
-                      <span
-                        className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-center leading-none ${
-                          n.isNew
-                            ? "bg-[#082B70] text-white"
-                            : "border border-blue-200 bg-[#f0f6ff] text-[#082B70]"
-                        }`}
+            {noticesQuery.isLoading ? (
+              <div className="space-y-3 py-2" aria-busy="true">
+                {[1, 2, 3].map((k) => (
+                  <div key={k} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                ))}
+              </div>
+            ) : noticesQuery.isError ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-4 text-xs text-rose-800">
+                <p>Unable to load published notices right now.</p>
+                <button
+                  type="button"
+                  onClick={() => noticesQuery.refetch()}
+                  className="mt-2 font-semibold text-[#082B70] hover:underline"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : liveNotices.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-xs text-slate-500">
+                No official notices have been published yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {liveNotices.map((n) => {
+                  const { day, month } = formatNoticeBadgeDate(n.publishedAt || n.createdAt);
+                  const publishedTime = n.publishedAt ? new Date(n.publishedAt).getTime() : 0;
+                  const isNew =
+                    publishedTime > 0 && Date.now() - publishedTime <= 14 * 24 * 60 * 60 * 1000;
+                  return (
+                    <li key={n.id}>
+                      <Link
+                        to="/info/$page"
+                        params={{ page: "notices" }}
+                        className="group flex items-center gap-3.5 py-3 transition-colors hover:bg-[#EEF5FF]/40"
                       >
-                        <span>
-                          <span className="block text-base font-bold">{day}</span>
-                          <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide opacity-80">
-                            {month}
+                        <span
+                          className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-center leading-none ${
+                            isNew
+                              ? "bg-[#082B70] text-white"
+                              : "border border-blue-200 bg-[#f0f6ff] text-[#082B70]"
+                          }`}
+                        >
+                          <span>
+                            <span className="block text-base font-bold">{day}</span>
+                            <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide opacity-80">
+                              {month}
+                            </span>
                           </span>
                         </span>
-                      </span>
 
-                      <span className="min-w-0 flex-1 text-xs font-medium leading-snug text-slate-800 group-hover:text-[#082B70] sm:text-sm">
-                        {n.isNew && (
-                          <span className="mr-2 inline-block rounded bg-[#F58220] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                            {t.noticesSection.newBadge}
-                          </span>
-                        )}
-                        {title}
-                      </span>
+                        <span className="min-w-0 flex-1 text-xs font-medium leading-snug text-slate-800 group-hover:text-[#082B70] sm:text-sm">
+                          {isNew && (
+                            <span className="mr-2 inline-block rounded bg-[#F58220] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                              {t.noticesSection.newBadge}
+                            </span>
+                          )}
+                          {n.title}
+                        </span>
 
-                      <ChevronRight
-                        className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#082B70]"
-                        aria-hidden
-                      />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#082B70]"
+                          aria-hidden
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         </div>
 

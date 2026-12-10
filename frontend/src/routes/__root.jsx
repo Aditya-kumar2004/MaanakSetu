@@ -128,8 +128,24 @@ function NavigationProgress() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const hideFooter =
-    pathname === "/login" || pathname === "/register" || pathname === "/forgot-password";
+    isAdminRoute ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password";
+
+  if (isAdminRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <SiteProvider>
+          <NavigationProgress />
+          <Outlet />
+          <Toaster />
+        </SiteProvider>
+      </QueryClientProvider>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

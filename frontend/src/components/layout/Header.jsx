@@ -1,8 +1,11 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Menu, Search, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, Search, X } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
+import { PortalBrandLockup } from "@/components/layout/Logo";
 import { Button } from "@/components/ui/button";
 import { useSite } from "@/i18n/useSite";
+import { getPostLoginRoute, logout, useAuthSession } from "@/services/auth";
 
 function useNavItems() {
   const { t } = useSite();
@@ -50,8 +53,17 @@ export function Header() {
   const { t } = useSite();
   const navigate = useNavigate();
   const items = useNavItems();
+  const { isAuthenticated, user } = useAuthSession();
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const dashboardRoute = isAuthenticated ? getPostLoginRoute(user) : null;
+
+  function handleLogout() {
+    logout();
+    setOpen(false);
+    toast.success(t.loggedOutSuccess);
+    navigate({ to: "/login" });
+  }
 
   function handlePortalSearch(e) {
     e.preventDefault();
@@ -78,17 +90,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
       <div className="mx-auto flex w-full items-center justify-between gap-3 px-4 py-1.5 sm:px-6 lg:px-10">
-        <Link to="/" aria-label="MaanakSetu home" className="shrink-0">
-          <img
-            src="/images/ministry-maanaksetu-lockup.png"
-            alt="Ministry of Consumer Affairs, Food and Public Distribution and MaanakSetu – Trust in Every Measurement"
-            className="h-11 w-auto sm:h-12"
-            width={600}
-            height={160}
-            fetchPriority="high"
-            decoding="async"
-          />
-        </Link>
+        <PortalBrandLockup to="/" ariaLabel="MaanakSetu home" compact />
 
         <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
           {items.map((i) => (
@@ -96,7 +98,7 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <form onSubmit={handlePortalSearch} className="hidden w-44 md:block lg:w-52">
             <label className="relative block">
               <span className="sr-only">{t.search}</span>
@@ -114,12 +116,34 @@ export function Header() {
             </label>
           </form>
           <div className="hidden items-center gap-1.5 sm:flex">
-            <Button asChild size="sm" variant="success">
-              <Link to="/register">{t.register}</Link>
-            </Button>
-            <Button asChild size="sm" variant="saffron">
-              <Link to="/login">{t.login}</Link>
-            </Button>
+            {isAuthenticated && dashboardRoute ? (
+              <>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="success"
+                  title={user?.fullName ? `${user.fullName} (${user.role})` : undefined}
+                >
+                  <Link {...dashboardRoute}>
+                    <LayoutDashboard className="h-3.5 w-3.5" aria-hidden />
+                    {t.dashboardBtn}
+                  </Link>
+                </Button>
+                <Button type="button" size="sm" variant="saffron" onClick={handleLogout}>
+                  <LogOut className="h-3.5 w-3.5" aria-hidden />
+                  {t.logout}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button asChild size="sm" variant="success">
+                  <Link to="/register">{t.register}</Link>
+                </Button>
+                <Button asChild size="sm" variant="saffron">
+                  <Link to="/login">{t.login}</Link>
+                </Button>
+              </>
+            )}
           </div>
           <button
             className="rounded-md p-2 xl:hidden"
@@ -133,17 +157,60 @@ export function Header() {
       </div>
       {open && (
         <nav aria-label="Mobile" className="border-t border-border bg-surface xl:hidden">
-          <div className="mx-auto flex w-full flex-col px-4 py-2 sm:px-6 lg:px-10">
+          <div className="mx-auto flex w-full flex-col px-4 py-2.5 sm:px-6 lg:px-10">
+            <form
+              onSubmit={(e) => {
+                handlePortalSearch(e);
+                setOpen(false);
+              }}
+              className="mb-2 md:hidden"
+            >
+              <label className="relative block">
+                <span className="sr-only">{t.search}</span>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.search}
+                  className="h-9 w-full rounded-md border border-input bg-background pl-3 pr-8 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-navy"
+                />
+                <Search
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+              </label>
+            </form>
             {items.map((i) => (
               <NavLink key={i.label} item={i} onClick={() => setOpen(false)} />
             ))}
             <div className="mt-2 flex gap-2 sm:hidden">
-              <Button asChild variant="success" className="flex-1">
-                <Link to="/register">{t.register}</Link>
-              </Button>
-              <Button asChild variant="saffron" className="flex-1">
-                <Link to="/login">{t.login}</Link>
-              </Button>
+              {isAuthenticated && dashboardRoute ? (
+                <>
+                  <Button asChild variant="success" className="flex-1">
+                    <Link {...dashboardRoute} onClick={() => setOpen(false)}>
+                      <LayoutDashboard className="h-4 w-4" aria-hidden />
+                      {t.dashboardBtn}
+                    </Link>
+                  </Button>
+                  <Button type="button" variant="saffron" className="flex-1" onClick={handleLogout}>
+                    <LogOut className="h-4 w-4" aria-hidden />
+                    {t.logout}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button asChild variant="success" className="flex-1">
+                    <Link to="/register" onClick={() => setOpen(false)}>
+                      {t.register}
+                    </Link>
+                  </Button>
+                  <Button asChild variant="saffron" className="flex-1">
+                    <Link to="/login" onClick={() => setOpen(false)}>
+                      {t.login}
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </nav>

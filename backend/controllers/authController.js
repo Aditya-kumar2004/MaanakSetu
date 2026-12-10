@@ -9,8 +9,12 @@ const {
   verifyEmailOtpSchema,
   forgotPasswordSendOtpSchema,
   forgotPasswordResetSchema,
+  changePasswordSchema,
+  updateProfileSchema,
 } = require("../validators/authValidator");
 const { ensureOtpTable } = require("../utils/otpTable");
+const { ensureAdminTables } = require("../utils/adminTables");
+const { writeAudit, extractRequestIp } = require("../utils/audit");
 const {
   sendRegistrationOtpEmail,
   sendPasswordResetOtpEmail,
@@ -437,6 +441,7 @@ async function loginUser(req, res) {
   const { identifier, password } = parsed.data;
 
   try {
+    await ensureAdminTables();
     const result = await pool.query(
       `SELECT
         u.id,
@@ -445,6 +450,10 @@ async function loginUser(req, res) {
         u.mobile,
         u.password_hash,
         u.account_status,
+        u.email_verified,
+        u.must_change_password,
+        u.avatar_url,
+        u.admin_settings,
         r.role_name
       FROM users u
       INNER JOIN roles r ON r.id = u.role_id
@@ -476,6 +485,8 @@ async function loginUser(req, res) {
       });
     }
 
+    await pool.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]);
+
     const token = jwt.sign(
       { userId: user.id, role: user.role_name },
       process.env.JWT_SECRET,
@@ -492,6 +503,10 @@ async function loginUser(req, res) {
         email: user.email,
         mobile: user.mobile,
         role: user.role_name.toLowerCase(),
+        emailVerified: Boolean(user.email_verified),
+        avatarUrl: user.avatar_url || null,
+        adminSettings: user.admin_settings || {},
+        mustChangePassword: Boolean(user.must_change_password),
       },
     });
   } catch (error) {
@@ -503,9 +518,10 @@ async function loginUser(req, res) {
   }
 }
 
-// GET /api/auth/me (protected route to verify JWT)
+// GET /api/auth/me (protected route to verify JWT and hydrate full profile)
 async function getMe(req, res) {
   try {
+    await ensureAdminTables();
     const result = await pool.query(
       `SELECT
         u.id,
@@ -513,14 +529,29 @@ async function getMe(req, res) {
         u.email,
         u.mobile,
         u.account_status,
+        u.email_verified,
+        u.must_change_password,
+        u.avatar_url,
+        u.admin_settings,
+        u.last_login_at,
+        u.created_at,
         r.role_name,
         b.business_name,
         b.business_type,
         b.state,
-        b.district
+        b.district,
+        sp.employee_id,
+        sp.designation,
+        sp.department,
+        sp.state AS staff_state,
+        sp.district AS staff_district,
+        sp.test_centre_id,
+        tc.name AS test_centre_name
       FROM users u
       INNER JOIN roles r ON r.id = u.role_id
       LEFT JOIN businesses b ON b.user_id = u.id
+      LEFT JOIN staff_profiles sp ON sp.user_id = u.id
+      LEFT JOIN test_centres tc ON tc.id = sp.test_centre_id
       WHERE u.id = $1
       LIMIT 1`,
       [req.user.userId],
@@ -531,6 +562,13 @@ async function getMe(req, res) {
     }
 
     const row = result.rows[0];
+    if (row.account_status === "SUSPENDED") {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been suspended. Contact the administrator.",
+      });
+    }
+
     return res.json({
       success: true,
       user: {
@@ -539,11 +577,28 @@ async function getMe(req, res) {
         email: row.email,
         mobile: row.mobile,
         accountStatus: row.account_status,
+        emailVerified: Boolean(row.email_verified),
+        mustChangePassword: Boolean(row.must_change_password),
+        avatarUrl: row.avatar_url || null,
+        adminSettings: row.admin_settings || {},
+        lastLoginAt: row.last_login_at,
+        createdAt: row.created_at,
         role: row.role_name.toLowerCase(),
         businessName: row.business_name || null,
         businessType: row.business_type || null,
         state: row.state || null,
         district: row.district || null,
+        staffProfile: row.employee_id
+          ? {
+              employeeId: row.employee_id,
+              designation: row.designation,
+              department: row.department,
+              state: row.staff_state,
+              district: row.staff_district,
+              testCentreId: row.test_centre_id,
+              testCentreName: row.test_centre_name || null,
+            }
+          : null,
       },
     });
   } catch (error) {
@@ -552,10 +607,252 @@ async function getMe(req, res) {
   }
 }
 
+// POST /api/auth/change-password (authenticated user updates password & clears must_change_password)
+async function changePassword(req, res) {
+  const parsed = changePasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: formatZodError(parsed.error),
+    });
+  }
+
+  const { currentPassword, newPassword } = parsed.data;
+  if (currentPassword === newPassword) {
+    return res.status(400).json({
+      success: false,
+      message: "New password must be different from your current password.",
+    });
+  }
+
+  try {
+    const userRes = await pool.query(
+      `SELECT id, full_name, email, password_hash, account_status, role_name
+       FROM users
+       WHERE id = $1
+       LIMIT 1`,
+      [req.user.userId],
+    );
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Account not found." });
+    }
+
+    const user = userRes.rows[0];
+    if (user.account_status === "SUSPENDED") {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been suspended. Contact the administrator.",
+      });
+    }
+
+    const matchesCurrent = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!matchesCurrent) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `UPDATE users
+         SET password_hash = $1,
+             must_change_password = FALSE,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [newHash, user.id],
+      );
+      await writeAudit(client, {
+        actorUserId: user.id,
+        actorRole: user.role_name,
+        action: "CHANGE_PASSWORD",
+        entityType: "USER",
+        entityId: user.id,
+        metadata: { email: user.email },
+        ipAddress: extractRequestIp(req),
+      });
+      await client.query("COMMIT");
+    } catch (dbErr) {
+      await client.query("ROLLBACK");
+      throw dbErr;
+    } finally {
+      client.release();
+    }
+
+    setImmediate(() => {
+      sendPasswordChangedEmail({
+        to: user.email,
+        recipientName: user.full_name,
+      }).catch((err) => {
+        console.error("[MaanakSetu Mailer] Password change confirmation failed:", err?.message || err);
+      });
+    });
+
+    return res.json({
+      success: true,
+      mustChangePassword: false,
+      message: "Password updated successfully.",
+    });
+  } catch (error) {
+    console.error("Change password error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not change password. Please try again.",
+    });
+  }
+}
+
+// PATCH /api/auth/profile (authenticated user updates profile details, avatar, or admin settings)
+async function updateProfile(req, res) {
+  const parsed = updateProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: formatZodError(parsed.error),
+    });
+  }
+
+  await ensureAdminTables();
+  const {
+    fullName,
+    mobile,
+    designation,
+    department,
+    state,
+    district,
+    avatarUrl,
+    adminSettings,
+  } = parsed.data;
+  const hasAvatarUpdate = avatarUrl !== undefined;
+  const nextAvatarValue = hasAvatarUpdate ? (avatarUrl || null) : null;
+  const hasSettingsUpdate = adminSettings !== undefined && Object.keys(adminSettings).length > 0;
+  const onlySettingsUpdated =
+    hasSettingsUpdate &&
+    !fullName &&
+    !mobile &&
+    !designation &&
+    !department &&
+    !state &&
+    !district &&
+    !hasAvatarUpdate;
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const curRes = await client.query(
+      "SELECT id, role_name FROM users WHERE id = $1 LIMIT 1 FOR UPDATE",
+      [req.user.userId],
+    );
+    if (curRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "Account not found." });
+    }
+    const roleName = curRes.rows[0].role_name;
+
+    if (mobile) {
+      const dupMob = await client.query(
+        "SELECT id FROM users WHERE mobile = $1 AND id <> $2 LIMIT 1",
+        [mobile, req.user.userId],
+      );
+      if (dupMob.rows.length > 0) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          success: false,
+          message: "Another account already uses this mobile number.",
+        });
+      }
+    }
+
+    await client.query(
+      `UPDATE users
+       SET full_name = COALESCE($1, full_name),
+           mobile = COALESCE($2, mobile),
+           avatar_url = CASE WHEN $3::boolean THEN $4 ELSE avatar_url END,
+           admin_settings = CASE WHEN $5::boolean THEN COALESCE(admin_settings, '{}'::jsonb) || $6::jsonb ELSE admin_settings END,
+           updated_at = NOW()
+       WHERE id = $7`,
+      [
+        fullName || null,
+        mobile || null,
+        hasAvatarUpdate,
+        nextAvatarValue,
+        hasSettingsUpdate,
+        JSON.stringify(adminSettings || {}),
+        req.user.userId,
+      ],
+    );
+
+    if (designation || department || state || district) {
+      await client.query(
+        `UPDATE staff_profiles
+         SET designation = COALESCE($1, designation),
+             department = COALESCE($2, department),
+             state = COALESCE($3, state),
+             district = COALESCE($4, district),
+             updated_at = NOW()
+         WHERE user_id = $5`,
+        [
+          designation || null,
+          department || null,
+          state || null,
+          district || null,
+          req.user.userId,
+        ],
+      );
+    }
+
+    await writeAudit(client, {
+      actorUserId: req.user.userId,
+      actorRole: roleName,
+      action: onlySettingsUpdated ? "UPDATE_ADMIN_SETTINGS" : "UPDATE_PROFILE",
+      entityType: "USER",
+      entityId: req.user.userId,
+      metadata: {
+        ...(fullName ? { fullName } : {}),
+        ...(designation ? { designation } : {}),
+        ...(department ? { department } : {}),
+        ...(state ? { state } : {}),
+        ...(district ? { district } : {}),
+        ...(hasAvatarUpdate ? { avatarUpdated: Boolean(nextAvatarValue), avatarRemoved: !nextAvatarValue } : {}),
+        ...(hasSettingsUpdate ? { settingsUpdated: Object.keys(adminSettings) } : {}),
+      },
+      ipAddress: extractRequestIp(req),
+    });
+
+    await client.query("COMMIT");
+    return res.json({
+      success: true,
+      message: onlySettingsUpdated
+        ? "Admin dashboard settings saved."
+        : hasAvatarUpdate && !fullName && !mobile && !designation && !department && !state && !district
+          ? nextAvatarValue
+            ? "Profile photo updated successfully."
+            : "Profile photo removed."
+          : "Profile updated successfully.",
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Update profile error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not update profile. Please try again.",
+    });
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   registerBusiness,
   loginUser,
   getMe,
+  changePassword,
+  updateProfile,
   sendEmailOtp,
   verifyEmailOtp,
   sendForgotPasswordOtp,

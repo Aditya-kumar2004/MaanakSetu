@@ -161,40 +161,110 @@ function getHeaderAttachments() {
 function buildBrandedEmailHtml({ title, subtitle, bodyHtml, footerNote, hasLogo }) {
   const logoSection = hasLogo
     ? `
-      <div style="background: #ffffff; padding: 16px 24px; text-align: center; border-bottom: 1px solid #e2e8f0;">
-        <img
-          src="cid:${HEADER_LOGO_CID}"
-          alt="Ministry of Consumer Affairs, Food and Public Distribution | MaanakSetu - Trust in Every Measurement"
-          style="width: 100%; max-width: 410px; height: auto; display: block; margin: 0 auto;"
-        />
-      </div>
+      <tr>
+        <td class="email-logo-wrap" style="background: #ffffff; padding: 16px 24px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+          <img
+            src="cid:${HEADER_LOGO_CID}"
+            alt="Ministry of Consumer Affairs, Food and Public Distribution | MaanakSetu - Trust in Every Measurement"
+            style="width: 100%; max-width: 410px; height: auto; display: block; margin: 0 auto;"
+          />
+        </td>
+      </tr>
     `
     : "";
 
-  return `
-    <div style="background: #f1f5f9; padding: 20px 12px; font-family: Arial, sans-serif;">
-      <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse: collapse;">
-          <tr>
-            <td width="34%" height="4" style="background: #f58220; font-size: 0; line-height: 0;">&nbsp;</td>
-            <td width="32%" height="4" style="background: #ffffff; font-size: 0; line-height: 0;">&nbsp;</td>
-            <td width="34%" height="4" style="background: #138a3d; font-size: 0; line-height: 0;">&nbsp;</td>
-          </tr>
-        </table>
-        ${logoSection}
-        <div style="background: #001c5c; color: #ffffff; padding: 18px 24px;">
-          <h2 style="margin: 0; font-size: 18px; line-height: 1.3;">${escapeHtml(title)}</h2>
-          <p style="margin: 4px 0 0; font-size: 12px; color: #cbd5e1;">${escapeHtml(subtitle)}</p>
-        </div>
-        <div style="padding: 24px; background: #ffffff; color: #0f172a; font-size: 14px; line-height: 1.6;">
-          ${bodyHtml}
-        </div>
-        <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 24px; font-size: 12px; color: #475569; line-height: 1.5;">
-          ${escapeHtml(footerNote || "MaanakSetu – Trust in Every Measurement | Department of Consumer Affairs (Legal Metrology Prototype)")}
-        </div>
-      </div>
-    </div>
-  `;
+  const resolvedFooter = escapeHtml(
+    footerNote ||
+      "MaanakSetu – Trust in Every Measurement | Department of Consumer Affairs (Legal Metrology Portal)",
+  );
+
+  return `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
+    <title>${escapeHtml(title)}</title>
+    <style>
+      body, table, td, p, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+      img { -ms-interpolation-mode: bicubic; border: 0; height: auto; outline: none; text-decoration: none; }
+      .email-break { word-break: break-word; overflow-wrap: anywhere; }
+      @media only screen and (max-width: 600px) {
+        .email-shell { padding: 12px 8px !important; }
+        .email-card { border-radius: 10px !important; }
+        .email-logo-wrap { padding: 12px 14px !important; }
+        .email-header { padding: 16px !important; }
+        .email-pad { padding: 18px 16px !important; }
+        .email-footer { padding: 12px 16px !important; }
+        .email-title { font-size: 16px !important; }
+        .email-kv-table, .email-kv-table tbody, .email-kv-table tr {
+          display: block !important;
+          width: 100% !important;
+        }
+        .email-kv-label {
+          display: block !important;
+          width: 100% !important;
+          box-sizing: border-box !important;
+          border-bottom: none !important;
+          padding: 8px 12px 2px !important;
+          font-size: 11px !important;
+        }
+        .email-kv-val {
+          display: block !important;
+          width: 100% !important;
+          box-sizing: border-box !important;
+          padding: 2px 12px 10px !important;
+        }
+        .otp-code {
+          font-size: 22px !important;
+          letter-spacing: 4px !important;
+        }
+        .temp-pwd {
+          font-size: 15px !important;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: Arial, Helvetica, sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; background-color: #f1f5f9; border-collapse: collapse;">
+      <tr>
+        <td align="center" class="email-shell" style="padding: 20px 12px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="email-card" style="width: 100%; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; border-collapse: collapse;">
+            <tr>
+              <td style="padding: 0;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse; width: 100%;">
+                  <tr>
+                    <td width="34%" height="4" style="background: #f58220; font-size: 0; line-height: 0;">&nbsp;</td>
+                    <td width="32%" height="4" style="background: #ffffff; font-size: 0; line-height: 0;">&nbsp;</td>
+                    <td width="34%" height="4" style="background: #138a3d; font-size: 0; line-height: 0;">&nbsp;</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            ${logoSection}
+            <tr>
+              <td class="email-header" style="background: #001c5c; color: #ffffff; padding: 18px 24px;">
+                <h2 class="email-title" style="margin: 0; font-size: 18px; line-height: 1.3; color: #ffffff;">${escapeHtml(title)}</h2>
+                <p style="margin: 4px 0 0; font-size: 12px; color: #cbd5e1;">${escapeHtml(subtitle)}</p>
+              </td>
+            </tr>
+            <tr>
+              <td class="email-pad email-break" style="padding: 24px; background: #ffffff; color: #0f172a; font-size: 14px; line-height: 1.6; word-break: break-word; overflow-wrap: anywhere;">
+                ${bodyHtml}
+              </td>
+            </tr>
+            <tr>
+              <td class="email-footer" style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 24px; font-size: 12px; color: #475569; line-height: 1.5;">
+                ${resolvedFooter}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
 }
 
 async function sendMailWithFallback({ to, replyTo, subject, text, html, devTag }) {
@@ -305,7 +375,7 @@ async function sendOtpEmail({
       <p style="margin: 0 0 12px;">Namaste ${safeGreeting},</p>
       <p style="margin: 0 0 16px;">${leadHtml}</p>
       <div style="background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px; padding: 16px; text-align: center; margin: 0 0 16px;">
-        <span style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #001c5c;">${escapeHtml(otp)}</span>
+        <span class="otp-code email-break" style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #001c5c; display: inline-block; max-width: 100%;">${escapeHtml(otp)}</span>
       </div>
       <p style="margin: 0 0 8px; font-size: 13px; color: #475569;">
         This OTP expires in <strong>${expiresMinutes} minutes</strong>. Please do not share it with anyone.
@@ -427,6 +497,231 @@ async function sendPasswordChangedEmail({ to, recipientName }) {
   });
 }
 
+async function sendTemporaryPasswordEmail({
+  to,
+  recipientName,
+  role,
+  tempPassword,
+  isReset = false,
+}) {
+  const hasLogo = fs.existsSync(LOCKUP_LOGO_PATH);
+  const safeName = escapeHtml(recipientName || "Official");
+  const plainName = recipientName || "Official";
+  const safeRole = escapeHtml(role || "STAFF");
+  const actionLabel = isReset ? "Password Reset" : "Account Provisioned";
+  const subject = isReset
+    ? "Your MaanakSetu Temporary Password Reset"
+    : `Welcome to MaanakSetu — Your ${role} Account Credentials`;
+
+  const text = [
+    `Namaste ${plainName},`,
+    "",
+    isReset
+      ? "An administrator has reset your MaanakSetu account password."
+      : `An administrator has provisioned your MaanakSetu portal account (Role: ${role}).`,
+    `Temporary password: ${tempPassword}`,
+    "",
+    "You will be required to change this password immediately when you log in.",
+    "",
+    "Regards,",
+    "MaanakSetu Administration",
+  ].join("\n");
+
+  const html = buildBrandedEmailHtml({
+    title: actionLabel,
+    subtitle: "MaanakSetu Official Portal Access",
+    hasLogo,
+    bodyHtml: `
+      <p style="margin: 0 0 12px;">Namaste <strong>${safeName}</strong>,</p>
+      <p style="margin: 0 0 14px;">
+        ${
+          isReset
+            ? "An administrator has reset your MaanakSetu portal password."
+            : `An administrator has created your MaanakSetu portal account for role <strong>${safeRole}</strong>.`
+        }
+      </p>
+      <div style="background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px; padding: 14px 16px; margin: 0 0 16px;">
+        <p style="margin: 0 0 4px; font-size: 12px; color: #475569;">Temporary Password</p>
+        <p class="temp-pwd email-break" style="margin: 0; font-family: monospace; font-size: 18px; font-weight: 700; color: #1f2a6b; word-break: break-all; overflow-wrap: anywhere;">${escapeHtml(tempPassword)}</p>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #475569;">
+        For security, you will be prompted to set a new personal password on your next sign-in.
+      </p>
+    `,
+  });
+
+  // Never log raw passwords in console tags
+  return sendMailWithFallback({
+    to,
+    subject,
+    text,
+    html,
+    devTag: isReset ? "Staff Temp Password Reset" : "Staff Account Credentials",
+  });
+}
+
+async function sendGrievanceStatusEmail({
+  to,
+  recipientName,
+  reference,
+  oldStatus,
+  newStatus,
+  remarks,
+}) {
+  const hasLogo = fs.existsSync(LOCKUP_LOGO_PATH);
+  const safeName = escapeHtml(recipientName || "Citizen");
+  const plainName = recipientName || "Citizen";
+  const safeRef = escapeHtml(reference);
+  const subject = `MaanakSetu Grievance Update (${reference}: ${newStatus})`;
+
+  const text = [
+    `Namaste ${plainName},`,
+    "",
+    `Your grievance ${reference} status has been updated from ${oldStatus} to ${newStatus}.`,
+    `Officer/Admin Remarks: ${remarks}`,
+    "",
+    "Regards,",
+    "MaanakSetu Grievance Redressal Desk",
+  ].join("\n");
+
+  const html = buildBrandedEmailHtml({
+    title: "Grievance Status Updated",
+    subtitle: `Reference ${reference}`,
+    hasLogo,
+    bodyHtml: `
+      <p style="margin: 0 0 12px;">Namaste <strong>${safeName}</strong>,</p>
+      <p style="margin: 0 0 14px;">
+        The status of your grievance <strong>${safeRef}</strong> has been updated by the administration desk:
+      </p>
+      <table role="presentation" class="email-kv-table" width="100%" cellspacing="0" cellpadding="0" style="width: 100%; border-collapse: collapse; margin: 0 0 14px;">
+        <tr>
+          <td class="email-kv-label" style="padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-weight: 600; width: 38%;">Previous Status</td>
+          <td class="email-kv-val email-break" style="padding: 8px 10px; border: 1px solid #e2e8f0; word-break: break-word;">${escapeHtml(oldStatus)}</td>
+        </tr>
+        <tr>
+          <td class="email-kv-label" style="padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-weight: 600;">New Status</td>
+          <td class="email-kv-val email-break" style="padding: 8px 10px; border: 1px solid #e2e8f0; font-weight: 700; color: #1f2a6b; word-break: break-word;">${escapeHtml(newStatus)}</td>
+        </tr>
+      </table>
+      <p style="margin: 0 0 6px; font-weight: 700; color: #1f2a6b;">Remarks:</p>
+      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #f28c28; border-radius: 8px; padding: 12px 14px; color: #0f172a;">
+        ${escapeHtml(remarks).replace(/\r?\n/g, "<br />")}
+      </div>
+    `,
+  });
+
+  return sendMailWithFallback({
+    to,
+    subject,
+    text,
+    html,
+    devTag: `Grievance Status -> ${newStatus} (${reference})`,
+  });
+}
+
+async function sendContactReplyEmail({
+  to,
+  recipientName,
+  reference,
+  originalSubject,
+  originalMessage,
+  replySubject,
+  replyMessage,
+  repliedByName,
+}) {
+  const config = getSmtpConfig();
+  const hasLogo = fs.existsSync(LOCKUP_LOGO_PATH);
+  const plainName = recipientName || "Citizen";
+  const safeName = escapeHtml(plainName);
+  const safeRef = escapeHtml(reference || "N/A");
+  const safeOrigSubject = escapeHtml(originalSubject || "General Enquiry");
+  const safeOrigMessageHtml = escapeHtml(originalMessage || "").replace(/\r?\n/g, "<br />");
+  const safeReplySubject = escapeHtml(replySubject);
+  const safeReplyHtml = escapeHtml(replyMessage).replace(/\r?\n/g, "<br />");
+  const safeResponder = escapeHtml(repliedByName || "MaanakSetu Support Desk");
+
+  const text = [
+    `Namaste ${plainName},`,
+    "",
+    "Thank you for contacting MaanakSetu — Digital Legal Metrology Portal.",
+    `Here is our official response to your enquiry (${reference}):`,
+    "",
+    `Subject: ${replySubject}`,
+    `Responded By: ${repliedByName || "MaanakSetu Support Desk"}`,
+    "",
+    replyMessage,
+    "",
+    "--- Original Enquiry ---",
+    `Reference: ${reference}`,
+    `Topic: ${originalSubject || "General Enquiry"}`,
+    originalMessage || "",
+    "",
+    "Regards,",
+    "MaanakSetu Support Desk",
+    "Department of Consumer Affairs (Legal Metrology Portal)",
+  ].join("\n");
+
+  const html = buildBrandedEmailHtml({
+    title: "Official Response to Your Enquiry",
+    subtitle: `Reference ${reference || "Support"} • MaanakSetu Portal`,
+    hasLogo,
+    footerNote:
+      "This is an official response from the MaanakSetu Support Desk. You may reply directly to this email if you need further assistance.",
+    bodyHtml: `
+      <p style="margin: 0 0 12px;">Namaste <strong>${safeName}</strong>,</p>
+      <p style="margin: 0 0 16px; color: #334155;">
+        Thank you for reaching out to the <strong>MaanakSetu Legal Metrology Support Desk</strong>. Our administration team has reviewed your enquiry and sent the official response below:
+      </p>
+
+      <table role="presentation" class="email-kv-table" width="100%" cellspacing="0" cellpadding="0" style="width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: 13px;">
+        <tr>
+          <td class="email-kv-label" style="padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; font-weight: 700; color: #1f2a6b; width: 34%;">Enquiry Reference</td>
+          <td class="email-kv-val email-break" style="padding: 8px 12px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: 700; color: #0f172a; word-break: break-word;">${safeRef}</td>
+        </tr>
+        <tr>
+          <td class="email-kv-label" style="padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; font-weight: 700; color: #1f2a6b;">Subject</td>
+          <td class="email-kv-val email-break" style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #0f172a; word-break: break-word;">${safeReplySubject}</td>
+        </tr>
+        <tr>
+          <td class="email-kv-label" style="padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; font-weight: 700; color: #1f2a6b;">Responded By</td>
+          <td class="email-kv-val email-break" style="padding: 8px 12px; border: 1px solid #e2e8f0; color: #334155; word-break: break-word;">${safeResponder}</td>
+        </tr>
+      </table>
+
+      <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #1f2a6b;">
+        Official Response
+      </p>
+      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #f28c28; border-radius: 10px; padding: 14px 16px; color: #0f172a; font-size: 14px; line-height: 1.65; margin: 0 0 18px;">
+        ${safeReplyHtml}
+      </div>
+
+      <div style="background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 12px 14px;">
+        <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">
+          Your Original Enquiry (${safeOrigSubject})
+        </p>
+        <p style="margin: 0; font-size: 12.5px; color: #475569; line-height: 1.55;">
+          ${safeOrigMessageHtml}
+        </p>
+      </div>
+
+      <p style="margin: 18px 0 0; font-size: 13px; color: #334155;">
+        Warm regards,<br />
+        <strong>MaanakSetu Support Desk</strong><br />
+        <span style="color: #64748b; font-size: 12px;">Department of Consumer Affairs — Digital Legal Metrology Portal</span>
+      </p>
+    `,
+  });
+
+  return sendMailWithFallback({
+    to,
+    replyTo: config.contactReceiver || config.from || undefined,
+    subject: replySubject,
+    text,
+    html,
+    devTag: `Contact Reply (${reference || "Inbox"})`,
+  });
+}
+
 async function sendInquiryPairEmails({
   fullName,
   email,
@@ -469,8 +764,8 @@ async function sendInquiryPairEmails({
     .map(
       (f) => `
         <tr>
-          <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">${escapeHtml(f.label)}</td>
-          <td style="border-bottom: 1px solid #e2e8f0;">${escapeHtml(f.value)}</td>
+          <td class="email-kv-label" style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">${escapeHtml(f.label)}</td>
+          <td class="email-kv-val email-break" style="border-bottom: 1px solid #e2e8f0; word-break: break-word;">${escapeHtml(f.value)}</td>
         </tr>`,
     )
     .join("");
@@ -536,27 +831,27 @@ async function sendInquiryPairEmails({
     hasLogo,
     bodyHtml: `
       <p style="margin: 0 0 14px;">${escapeHtml(adminIntro)}</p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="border-collapse: collapse; border: 1px solid #e2e8f0; margin: 0 0 16px; font-size: 13px;">
+      <table role="presentation" class="email-kv-table" width="100%" cellspacing="0" cellpadding="8" style="width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0; margin: 0 0 16px; font-size: 13px;">
         <tr style="background: #f8fafc;">
-          <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; width: 150px; color: #001c5c;">Reference ID</td>
-          <td style="border-bottom: 1px solid #e2e8f0; font-family: monospace;">${safeReference}</td>
+          <td class="email-kv-label" style="border-bottom: 1px solid #e2e8f0; font-weight: 700; width: 36%; color: #001c5c;">Reference ID</td>
+          <td class="email-kv-val email-break" style="border-bottom: 1px solid #e2e8f0; font-family: monospace; word-break: break-word;">${safeReference}</td>
         </tr>
         <tr>
-          <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">Full Name</td>
-          <td style="border-bottom: 1px solid #e2e8f0;">${safeName}</td>
+          <td class="email-kv-label" style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">Full Name</td>
+          <td class="email-kv-val email-break" style="border-bottom: 1px solid #e2e8f0; word-break: break-word;">${safeName}</td>
         </tr>
         <tr style="background: #f8fafc;">
-          <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">User Email</td>
-          <td style="border-bottom: 1px solid #e2e8f0;"><a href="mailto:${safeEmail}" style="color: #0b57d0;">${safeEmail}</a></td>
+          <td class="email-kv-label" style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">User Email</td>
+          <td class="email-kv-val email-break" style="border-bottom: 1px solid #e2e8f0; word-break: break-all;"><a href="mailto:${safeEmail}" style="color: #0b57d0;">${safeEmail}</a></td>
         </tr>
         <tr>
-          <td style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">Mobile Number</td>
-          <td style="border-bottom: 1px solid #e2e8f0;">${safeMobile}</td>
+          <td class="email-kv-label" style="border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #001c5c;">Mobile Number</td>
+          <td class="email-kv-val email-break" style="border-bottom: 1px solid #e2e8f0; word-break: break-word;">${safeMobile}</td>
         </tr>
         ${extraAdminRows}
         <tr style="background: #f8fafc;">
-          <td style="font-weight: 700; color: #001c5c;">${escapeHtml(topicLabel)}</td>
-          <td>${safeTopic}</td>
+          <td class="email-kv-label" style="font-weight: 700; color: #001c5c;">${escapeHtml(topicLabel)}</td>
+          <td class="email-kv-val email-break" style="word-break: break-word;">${safeTopic}</td>
         </tr>
       </table>
       <p style="margin: 0 0 6px; font-weight: 700; color: #001c5c;">Message:</p>
@@ -673,12 +968,16 @@ async function warmMailer() {
 }
 
 module.exports = {
+  buildBrandedEmailHtml,
   sendRegistrationOtpEmail,
   sendPasswordResetOtpEmail,
   sendGrievanceOtpEmail,
   sendPasswordChangedEmail,
+  sendTemporaryPasswordEmail,
   sendContactEmails,
+  sendContactReplyEmail,
   sendGrievanceEmails,
+  sendGrievanceStatusEmail,
   getSmtpConfig,
   warmMailer,
 };

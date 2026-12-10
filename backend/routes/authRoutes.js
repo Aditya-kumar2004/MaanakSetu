@@ -3,6 +3,8 @@ const {
   registerBusiness,
   loginUser,
   getMe,
+  changePassword,
+  updateProfile,
   sendEmailOtp,
   verifyEmailOtp,
   sendForgotPasswordOtp,
@@ -19,5 +21,7 @@ router.post("/login", loginUser);
 router.post("/forgot-password/send-otp", sendForgotPasswordOtp);
 router.post("/forgot-password/reset", resetPasswordWithOtp);
 router.get("/me", requireAuth, getMe);
+router.patch("/profile", requireAuth, updateProfile);
+router.post("/change-password", requireAuth, changePassword);
 
 module.exports = router;
